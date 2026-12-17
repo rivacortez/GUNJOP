@@ -16,6 +16,7 @@ data/
 video/
 video-brecha/
 video-manzanitas/
+video-recorrido/out/
 
 # Python
 __pycache__/
