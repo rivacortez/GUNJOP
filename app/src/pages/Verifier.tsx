@@ -350,7 +350,7 @@ export default function Verifier() {
       <Panel aria-labelledby="v-table">
         <h2 id="v-table">2. Indicadores contra su meta</h2>
         <p className="sub">
-          Línea base: {baseline.label}. Ordenados del más lejano de su meta al
+          {baseline.label}. Ordenados del más lejano de su meta al
           más cercano. La barra muestra el valor y la marca vertical, la meta.
           ¿Quieres saber si un cambio concreto funcionó (sí, empeoró, no se
           nota, faltan datos o no se puede comparar)? Usa la etapa «Medición»

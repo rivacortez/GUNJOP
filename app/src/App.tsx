@@ -108,7 +108,7 @@ function Page({ route }: { route: string[] }) {
 }
 
 const navLink =
-  "inline-flex h-16 items-center rounded-none border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground hover:no-underline aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground";
+  "inline-flex h-16 flex-row items-center justify-center rounded-none border-b-2 border-transparent px-3 text-sm font-medium text-muted-foreground no-underline transition-colors hover:text-foreground hover:no-underline aria-[current=page]:border-primary aria-[current=page]:font-semibold aria-[current=page]:text-foreground";
 
 function RoleSelect({ className }: { className?: string }) {
   const [role, setRole] = useRole();

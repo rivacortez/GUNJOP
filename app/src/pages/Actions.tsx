@@ -6,6 +6,7 @@ import {
   Panel,
   Callout,
   ConfirmButton,
+  Disclosure,
   OptionSelect,
   PageHead,
   Status,
@@ -271,46 +272,60 @@ function ActionCard({
         </p>
       </div>
 
+      <p className="text-sm">
+        <span className="text-muted-foreground">Responsable:</span>{" "}
+        {a.ownerLabel || roleById(a.owner).name}
+        {a.due && (
+          <>
+            {" · "}
+            <span className="text-muted-foreground">Límite:</span> {a.due}
+          </>
+        )}
+      </p>
+      <Disclosure title="Editar responsable, fecha y notas">
+        <div className="grid gap-3">
       <div className="action-meta">
-        <label className="field">
-          Responsable
-          <OptionSelect
-            value={a.owner}
-            onChange={(v) =>
-              onChange({
-                owner: v as RoleId,
-                ownerLabel: roleById(v as RoleId).name,
-              })
-            }
-            options={ROLES.map((r) => ({ value: r.id, label: r.name }))}
-          />
-        </label>
-        <label className="field">
-          Estado
-          <OptionSelect
-            value={a.state}
-            onChange={(v) => onChange({ state: v as ActionState })}
-            options={STATES.map((st) => ({ value: st.id, label: st.label }))}
-          />
-        </label>
-        <label className="field">
-          Fecha límite
-          <Input
-            type="date"
-            value={a.due}
-            onChange={(e) => onChange({ due: e.target.value })}
-            aria-invalid={overdue ? true : undefined}
-          />
-        </label>
-      </div>
-      <label className="field">
-        Notas
-        <Textarea
-          value={a.notes}
-          onChange={(e) => onChange({ notes: e.target.value })}
-          placeholder="Qué se hizo, qué falta, qué se encontró"
-        />
-      </label>
+            <label className="field">
+              Responsable
+              <OptionSelect
+                value={a.owner}
+                onChange={(v) =>
+                  onChange({
+                    owner: v as RoleId,
+                    ownerLabel: roleById(v as RoleId).name,
+                  })
+                }
+                options={ROLES.map((r) => ({ value: r.id, label: r.name }))}
+              />
+            </label>
+            <label className="field">
+              Estado
+              <OptionSelect
+                value={a.state}
+                onChange={(v) => onChange({ state: v as ActionState })}
+                options={STATES.map((st) => ({ value: st.id, label: st.label }))}
+              />
+            </label>
+            <label className="field">
+              Fecha límite
+              <Input
+                type="date"
+                value={a.due}
+                onChange={(e) => onChange({ due: e.target.value })}
+                aria-invalid={overdue ? true : undefined}
+              />
+            </label>
+          </div>
+          <label className="field">
+            Notas
+            <Textarea
+              value={a.notes}
+              onChange={(e) => onChange({ notes: e.target.value })}
+              placeholder="Qué se hizo, qué falta, qué se encontró"
+            />
+          </label>
+        </div>
+      </Disclosure>
       <div className="row">
         {prev && (
           <Button

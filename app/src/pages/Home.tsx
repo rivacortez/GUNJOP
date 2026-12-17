@@ -283,7 +283,7 @@ function DecisionRow({
   const d = decisionFor(caseId);
   const st = stateOf(loop);
   return (
-    <li className="relative grid gap-x-6 gap-y-2 py-4 pr-4 pl-6 md:grid-cols-[2rem_minmax(0,1fr)_150px_170px_auto] md:items-center">
+    <li className="relative grid gap-x-6 gap-y-2 py-4 pr-4 pl-6 md:grid-cols-[2rem_minmax(0,1fr)_200px_170px_auto] md:items-center">
       <span
         aria-hidden="true"
         className={cn(
@@ -309,7 +309,7 @@ function DecisionRow({
       </div>
       <div className="tnum md:text-right">
         <div className="text-lg font-semibold">{c.headline.value}</div>
-        <div className="line-clamp-2 text-xs text-muted-foreground">
+        <div className="text-xs text-muted-foreground">
           {c.headline.label}
         </div>
       </div>
