@@ -81,6 +81,12 @@ import { useLoop } from "../domain/loop";
 import { roleById, type RoleId } from "../domain/roles";
 import { fmtDate } from "../lib/format";
 import { plainWords } from "../lib/plain";
+
+/** Display-only tidy-up of agent text: plain words, no "189,519.0 t", no "BOTADERO_RIPIOS". */
+const show = (text: string): string =>
+  plainWords(text)
+    .replace(/(\d)\.0(?=\s|$)/g, "$1")
+    .replace(/\b([A-ZÁÉÍÓÚÑ]{2,})_(?=[A-ZÁÉÍÓÚÑ]{2,}\b)/g, "$1 ");
 import { fmtRange } from "../lib/range";
 import { useRole } from "../lib/store";
 
@@ -241,7 +247,7 @@ function Row({ d, status }: { d: Discovery; status: Tab }) {
         href={`#/descubrimientos/${d.id}`}
         className="font-semibold leading-snug text-foreground no-underline after:absolute after:inset-0 after:rounded-xl hover:underline"
       >
-        {plainWords(d.question)}
+        {show(d.question)}
       </a>
       <div className="grid gap-1">
         <p className="m-0 text-3xl font-semibold tabular-nums">
@@ -252,11 +258,11 @@ function Row({ d, status }: { d: Discovery; status: Tab }) {
             </span>
           )}
         </p>
-        <p className="small muted m-0">{plainWords(d.impact.label)}</p>
+        <p className="small muted m-0">{show(d.impact.label)}</p>
       </div>
       <p className="m-0 text-sm">
         <span className="font-medium">Qué hacer: </span>
-        {plainWords(firstAction(d.recommended_decision))}
+        {show(firstAction(d.recommended_decision))}
       </p>
       <div className="row small mt-auto justify-between gap-y-1">
         <span className="font-medium text-primary">
@@ -478,6 +484,7 @@ function Detail({ id }: { id: string }) {
     return (
       <>
         {back}
+        <h1 className="sr-only">Descubrimiento</h1>
         {view.feed.phase === "loading" ? (
           <p role="status" className="small muted">
             Consultando al agente…
@@ -502,9 +509,7 @@ function Detail({ id }: { id: string }) {
     <>
       {back}
       <header className="page-head">
-        <h1 className="max-w-[28ch] sm:max-w-[40ch]">
-          {plainWords(d.question)}
-        </h1>
+        <h1 className="max-w-[28ch] sm:max-w-[40ch]">{show(d.question)}</h1>
         <Marks d={d} />
       </header>
 
@@ -526,7 +531,7 @@ function Detail({ id }: { id: string }) {
                 </span>
               )}
             </p>
-            <p className="m-0 text-sm">{plainWords(d.impact.label)}</p>
+            <p className="m-0 text-sm">{show(d.impact.label)}</p>
             {hasCi && (
               <p className="small muted m-0">
                 Rango probable: {formatImpact(d.impact).split("rango ")[1]}
@@ -540,7 +545,7 @@ function Detail({ id }: { id: string }) {
                   key={f.label}
                   className="flex items-baseline justify-between gap-4"
                 >
-                  <dt className="small muted">{plainWords(f.label)}</dt>
+                  <dt className="small muted">{show(f.label)}</dt>
                   <dd className="m-0 text-sm font-semibold tabular-nums">
                     {formatValue(f.value, f.unit)}
                   </dd>
@@ -552,7 +557,7 @@ function Detail({ id }: { id: string }) {
         {d.why_it_matters && (
           <p className="m-0 max-w-[78ch] border-t pt-4 text-sm">
             <span className="font-medium">Por qué importa: </span>
-            {plainWords(d.why_it_matters)}
+            {show(d.why_it_matters)}
           </p>
         )}
         {known && (
@@ -571,9 +576,9 @@ function Detail({ id }: { id: string }) {
           Qué te propone el agente
         </h2>
         <p className="m-0 text-lg font-semibold leading-snug">
-          {plainWords(firstAction(d.recommended_decision))}
+          {show(firstAction(d.recommended_decision))}
         </p>
-        {how && <p className="m-0 max-w-[78ch] text-sm">{plainWords(how)}</p>}
+        {how && <p className="m-0 max-w-[78ch] text-sm">{show(how)}</p>}
         {d.owner_suggested && (
           <p className="small muted m-0">
             Responsable sugerido: {d.owner_suggested}
@@ -586,7 +591,7 @@ function Detail({ id }: { id: string }) {
 
       {/* 3. How it was proven: collapsed. */}
       <Disclosure title="¿Cómo lo comprobó? Ver evidencia">
-        <p className="max-w-[78ch] text-sm">{plainWords(d.summary)}</p>
+        <p className="max-w-[78ch] text-sm">{show(d.summary)}</p>
         <Dossier d={d} revisions={dossier?.revisions ?? []} live={live} />
       </Disclosure>
     </>

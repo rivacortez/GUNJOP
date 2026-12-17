@@ -44,7 +44,15 @@ page.setDefaultTimeout(30_000);
 const consoleErrors: string[] = [];
 page.on("pageerror", (e) => consoleErrors.push(e.message));
 
-const rows = () => page.locator("ul.divide-y > li");
+/* Each discovery is a card <li> whose first link points at its detail route. */
+const rows = () => page.locator('main li:has(> a[href^="#/descubrimientos/"])');
+
+/* The dossier lives behind the "¿Cómo lo comprobó? Ver evidencia" disclosure on the detail page. */
+const openDossier = async () => {
+  const gate = page.getByRole("heading", { name: "Compuerta de evidencia" });
+  if (!(await gate.isVisible())) await page.getByText("¿Cómo lo comprobó? Ver evidencia").click();
+  await gate.waitFor();
+};
 
 if (MODE === "snapshot") {
   /* Plain build, no VITE_API_URL: one empty-state line, no run control, no network. */
@@ -118,8 +126,7 @@ await shoot(page, "01-list");
 
 await check("2b. dossier: gate checklist and payload (404 -> nothing sent)", async () => {
   await rows().first().locator("a").first().click();
-  await page.getByRole("button", { name: "Ver expediente de evidencia" }).click();
-  await page.getByRole("heading", { name: "Compuerta de evidencia" }).waitFor();
+  await openDossier();
   const checks = await page.locator("h3:has-text('Compuerta de evidencia') ~ ul > li").count();
   if (checks !== 8) throw new Error(`expected 8 gate checks, got ${checks}`);
   await page.getByRole("button", { name: "Ver lo que se envió al modelo" }).click();
@@ -174,7 +181,7 @@ await check("4. «Pedir cambios» produces a new revision", async () => {
   await page.getByText("El agente está reformulando la propuesta").first().waitFor();
   await shoot(page, "04-review");
   // the follow-up run publishes revision 2; the page polls the feed on its own
-  await page.getByRole("button", { name: "Ver expediente de evidencia" }).click();
+  await openDossier();
   await page.getByText(/Revisión 2 \(actual\)/).waitFor({ timeout: 420_000 });
   return "revision 2 visible";
 });

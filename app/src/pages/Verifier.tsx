@@ -25,6 +25,7 @@ import {
 } from "../components/brecha";
 import { ChartFrame, LineChart } from "../components/charts";
 import { ComparisonView } from "../components/Comparison";
+import { plainWords } from "../lib/plain";
 import { fmtRange } from "../lib/range";
 import {
   DATA_SOURCE,
@@ -370,9 +371,13 @@ export default function Verifier() {
       <Panel variant="plain" aria-labelledby="v-table">
         <h2 id="v-table">Indicadores contra su meta</h2>
         <p className="sub">
-          {baseline.label}. Del más lejano de su meta al más cercano; la marca
-          vertical es la meta. Para saber si un cambio concreto funcionó, usa la
-          fase «Medir» de cada decisión.
+          {baseline.label.replace(
+            /(\d{4}-\d{2}-\d{2})\s*[–-]\s*(\d{4}-\d{2}-\d{2})/,
+            (_m, a: string, b: string) => fmtRange(a, b),
+          )}
+          . Del más lejano de su meta al más cercano; la marca vertical es la
+          meta. Para saber si un cambio concreto funcionó, usa la fase «Medir»
+          de cada decisión.
         </p>
         <Src k={["baseline", "catalogue"]} />
         {!result && (
@@ -430,7 +435,7 @@ export default function Verifier() {
                         className="h-auto min-h-11 justify-start px-0 text-left whitespace-normal disabled:opacity-100 disabled:text-foreground"
                         onClick={() => setKpi(k)}
                       >
-                        {d.label}
+                        {plainWords(d.label)}
                         {d.unit !== "r" && (
                           <span className="font-normal text-muted-foreground">
                             ({d.unit})
@@ -500,7 +505,7 @@ export default function Verifier() {
       <ChartFrame
         src={["baseline"]}
         as="h2"
-        title={`Serie semanal · ${def.label}`}
+        title={`Serie semanal · ${plainWords(def.label)}`}
         sub="Puntos huecos: semanas parciales (pocos ciclos); léelas con cuidado."
         actions={
           <OptionSelect
@@ -511,7 +516,7 @@ export default function Verifier() {
             onChange={(v) => setKpi(v as KpiId)}
             options={WEEKLY_KPIS.map((k) => ({
               value: k,
-              label: catalogue[k].label,
+              label: plainWords(catalogue[k].label),
             }))}
           />
         }
@@ -571,7 +576,7 @@ export default function Verifier() {
           hollow={chart.hollow}
           yMin={def.unit === "r" ? undefined : 0}
           format={(v) => formatKpi(v, def.unit)}
-          ariaLabel={`Serie semanal de ${def.label} con su meta`}
+          ariaLabel={`Serie semanal de ${plainWords(def.label)} con su meta`}
         />
       </ChartFrame>
     </>
@@ -670,7 +675,7 @@ function ServerVerify() {
     () =>
       SERVER_METRICS.filter(
         (m) => !snapshot || windows?.some((w) => w.kpi === m),
-      ).map((m) => ({ value: m, label: METRICS[m].label })),
+      ).map((m) => ({ value: m, label: plainWords(METRICS[m].label) })),
     [snapshot, windows],
   );
   const metricValue = metricOptions.some((o) => o.value === metric)

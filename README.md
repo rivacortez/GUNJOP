@@ -27,7 +27,7 @@
 
 Términos técnicos: [Glosario](#glosario)
 
-Documentos de detalle: [hallazgos](docs/hallazgos.md) · [metodología](docs/metodologia.md) · [arquitectura](docs/arquitectura.md) · [agente](docs/agente.md) · [usabilidad](docs/usability-test.md) · [IA.md](IA.md) · [FINDINGS](analysis/FINDINGS.md)
+Documentos de detalle: [hallazgos](docs/hallazgos.md) · [metodología](docs/metodologia.md) · [arquitectura](docs/arquitectura.md) · [agente](docs/agente.md) · [guía de vistas](docs/vistas.md) · [usabilidad](docs/usability-test.md) · [IA.md](IA.md) · [FINDINGS](analysis/FINDINGS.md)
 
 ---
 
@@ -317,7 +317,7 @@ Términos técnicos de este documento, en palabras de operación.
 
 ```
 README.md, IA.md   Entregables del reto
-docs/              hallazgos, metodología, arquitectura, agente, usabilidad; img/ y screenshots/
+docs/              hallazgos, metodología, arquitectura, agente, vistas (guía de cada pantalla), usabilidad; img/ y screenshots/
 analysis/          Scripts de análisis, verify.py, prueba de paridad, FINDINGS.md
 sql/               Consultas de solo lectura contra la base provista
 app/               SPA Vite + React + TypeScript (verificador en Web Worker)
