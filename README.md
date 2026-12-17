@@ -4,9 +4,9 @@
 
 ## La respuesta
 
-**El registro de despacho y las balanzas a bordo de los camiones no coinciden.** En un mes (15-ago a 15-sep de 2026, 6 volquetes, 8,747 ciclos) las balanzas midieron **195.8 kt más** que el registro: **+10.7 %** (2,030,905 t vs 1,835,101 t, sobre los 8,664 ciclos que tienen ambos valores). La brecha es estable cada semana (9.0 %–11.3 %), así que es sistémica, no un incidente.
+**El registro de despacho y las balanzas a bordo de los camiones no coinciden.** En un mes (15-ago a 14-sep de 2026, 6 volquetes, 8,747 ciclos) las balanzas midieron **195.8 kt más** que el registro: **+10.7 %** (2,030,905 t vs 1,835,101 t, sobre los 8,664 ciclos que tienen ambos valores). La brecha es estable semana a semana (9.0 %–11.3 %), así que es sistémica, no un incidente. W33 y W38 son semanas parciales (W38 tiene solo 207 ciclos).
 
-Además, el registro se mueve **en sentido contrario** a la balanza (Spearman −0.63). Cualquier ranking de palas u orígenes construido sobre el registro sale al revés.
+Además, el registro se mueve **en sentido contrario** a la balanza (Spearman −0.63). El ranking de orígenes por registro se invierte con claridad (ρ −0.79, n = 8; −0.68 sin ripios). El de palas se invierte débilmente (ρ −0.58, n = 9, p ≈ 0.10; −0.40 sin FR01, no significativo) y lo explica sobre todo FR01 (ripios).
 
 **Recomendación: auditar ambas mediciones primero** (pesaje en báscula de 2–3 camiones y la regla de cálculo del despacho) y recién después decidir cuál es la referencia oficial. Este análisis no demuestra cuál de las dos es la correcta en términos absolutos.
 
@@ -17,6 +17,14 @@ Para que alguien actúe, construí **brecha.**: una app de decisión de ciclo ce
 <!-- TODO: URL Vercel -->
 
 **App:** _pendiente de despliegue_ · **API:** _pendiente de despliegue_ (ver [docs/arquitectura.md](docs/arquitectura.md#despliegue))
+
+> El estado de la demo en línea es compartido por todos los visitantes: las decisiones que registres las verá cualquiera que entre.
+
+| Inicio (todos los roles) | Inicio del jefe de guardia |
+| --- | --- |
+| ![Inicio de todos los roles](docs/screenshots/home-todos-1440-light.png) | ![Inicio del jefe de guardia](docs/screenshots/home-jefe_guardia-1440-light.png) |
+
+![Decisión del relevo: etapa de medición](docs/screenshots/decision-relevo-medicion-1440-light.png)
 
 ---
 
@@ -35,17 +43,18 @@ Hallazgos secundarios (detalle y gráficos en [docs/hallazgos.md](docs/hallazgos
 | Hallazgo                                          | Cifra                                                                                                                                                                                                       |
 | ------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Chancadoras reciben más mineral que lo registrado | OXI +13.5 % (+27.6 kt), SUL +10.8 % (+8.9 kt); mineral total +12.4 % (+57.0 kt)                                                                                                                             |
-| El relevo de guardia se esconde dentro del ciclo  | Ciclos que empiezan a las 06 h y 18 h duran ~40 min vs 20 min; todo el exceso está en el retorno vacío (mediana 23.7 vs 5.5 min). ~290 ciclos/mes menos, ~68 kt de lectura de balanza (3.3 % de los ciclos) |
+| El relevo de guardia se esconde dentro del ciclo  | Ciclos que empiezan a las 06 h y 18 h duran ~40 min vs 20 min; todo el exceso está en el retorno vacío (mediana 23.7 min a las 06 h vs 5.5 min; ver definición de 22.8 abajo). ~290 ciclos/mes menos, ~68 kt de lectura de balanza (3.3 % de los ciclos) |
 | Peso extra cuesta combustible                     | +0.084 unidades de contador por tonelada en el tramo cargado (±0.067, 242 clusters)                                                                                                                         |
 | Registro como carga objetivo (supuesto)           | 63.4 % de los viajes sobre 110 %; 4.5 % (393 viajes) sobre 120 %                                                                                                                                            |
 
 ## 2. Por qué importa
 
-- **Producción reportada subestimada** en ~10.7 % si la balanza está en lo cierto, o la balanza sobreestima si no lo está. En ambos casos hay una decisión de reporte y de conciliación de planta en juego.
+- **Producción reportada subestimada** en ~10.7 %, si la balanza está bien calibrada (o la balanza sobreestima, si no lo está). En ambos casos hay una decisión de reporte y de conciliación de planta en juego.
 - **Conciliación de planta**: las chancadoras recibirían 10.8 %–13.5 % más mineral que el registrado; afecta ley de cabeza × tonelaje y recuperación.
-- **Incentivos al revés**: ranking de palas (ρ = −0.58) y de orígenes (ρ = −0.79) por registro premia a quien carga menos.
+- **Incentivos al revés**: el ranking de orígenes por registro se invierte con claridad (ρ = −0.79, n = 8). El de palas, solo débilmente (ρ = −0.58, n = 9, p ≈ 0.10; −0.40 sin FR01, no significativo), sobre todo por FR01 (ripios). Un KPI por registro puede premiar a quien carga menos.
 - **Neumáticos y bastidor**: si el objetivo fuera ~212 t, 63 % de viajes sobre 110 % es un riesgo de vida útil.
 - **Tiempo perdido invisible**: el relevo no aparece como demora, sino como un retorno vacío largo.
+- **Qué es «22.8 min»:** la mediana combinada del retorno vacío de los ciclos que empiezan a las 06 h y a las 18 h (n = 460), frente a 5.5 min el resto del día. Por separado: 06 h 23.7 min y 18 h 22.4 min; es una mediana combinada, no un promedio. La meta del protocolo (−25 %) es 18.48 min.
 
 ## 3. Cómo lo verificaste
 
@@ -92,7 +101,8 @@ Comparación retrospectiva W33–35 vs W36–38, **sin intervención documentada
 
 ```bash
 # App (Vite + React + TypeScript)
-cd app && npm ci && npm run dev      # también: npm run build | lint | parity
+cd app && npm ci && npm run dev      # también: npm run build | lint
+# npm run parity: requiere los datos crudos (no publicados)
 
 # API (FastAPI) sin Docker, usa SQLite local
 cd api && python -m venv .venv

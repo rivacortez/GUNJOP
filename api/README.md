@@ -26,8 +26,7 @@ docker compose down -v           # stop and remove
 
 ## Environment variables
 
-Config is env-only. A `.env.example` could not be written here (a permission rule
-blocks `.env*` files), so this is the template. Placeholders only; never commit secrets.
+Config is env-only. This is the template. Placeholders only; never commit secrets.
 
 | Variable                                          | Default                                           | Notes                                                                                            |
 | ------------------------------------------------- | ------------------------------------------------- | ------------------------------------------------------------------------------------------------ |

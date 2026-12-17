@@ -6,7 +6,7 @@
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Fuente                 | Base de datos de solo lectura provista por el reto, vía túnel SSH, solo para el análisis offline                                                      |
 | Tablas                 | 2: `ciclos` (8,747 filas) y `telemetria` (~2.26 M filas)                                                                                              |
-| Periodo                | 2026-08-15 a 2026-09-15; 6 volquetes, 2 guardias (A/B), 9 palas                                                                                       |
+| Periodo                | 2026-08-15 a 2026-09-14; 6 volquetes, 2 guardias (A/B), 9 palas                                                                                       |
 | Salida                 | Agregados en `data/derived/` (CSV) y JSON de la app; sin filas crudas ni nombres                                                                      |
 | Alcance de la consulta | Características por ciclo calculadas en el servidor con un join por rango sobre un índice (camión, fecha_hora); no se descargó la telemetría completa |
 
@@ -17,6 +17,7 @@
 | IDs de camión: `CA01` en `ciclos` vs `CA-01` en `telemetria` | Normalizar antes de cualquier join                                                                   |
 | `combustible` no es nivel de tanque                          | Es un contador acumulado con saltos; se usa la diferencia por tramo, en unidades de contador         |
 | Frecuencia de muestreo desigual                              | De 3.3 s (CA-13) a 46.3 s (CA-03); se exige telemetría suficiente por ciclo (5,352 usables)          |
+| Dos conteos de «usables»                                     | 5,352 = ciclos con telemetría suficiente para el análisis de combustible (criterio estricto). La app muestra 7,199 «con telemetría utilizable» (criterio más amplio); no son comparables |
 | Filas sin registro o con balanza = 0                         | Comparaciones sobre los 8,664 ciclos con ambos valores; el promedio comparable de balanza es 234.4 t |
 | Variantes de `frente`                                        | Normalizadas; 33 vacías                                                                              |
 | Mineral vs estéril                                           | Por nombre de destino (CHANCADORA/STK = mineral; BOT/DIQ = estéril): **supuesto**                    |
@@ -63,7 +64,7 @@ Tolerancia de cada métrica: ~1.5 × el mayor cambio semana a semana entre W34 y
 | Ítem             | Detalle                                                                                                                                             |
 | ---------------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Implementaciones | `analysis/verify.py` y `app/src/verify/compare.ts`                                                                                                  |
-| Prueba           | `analysis/parity_test.py` (`npm run parity`): ambas corren 7 fixtures compartidos; resultado `ALL PASS`                                             |
+| Prueba           | `analysis/parity_test.py` (`npm run parity`, requiere los datos crudos, no publicados): ambas corren 7 fixtures compartidos; resultado `ALL PASS`                                             |
 | Trampa           | `sum()` de Python 3.12 usa suma compensada; hizo falta una suma secuencial para igualar a JS al último dígito                                       |
 | Privacidad       | El CSV crudo se procesa en un Web Worker del navegador; solo se guarda el resumen (métrica, periodos, n, clusters, efecto, IC, chequeos, veredicto) |
 

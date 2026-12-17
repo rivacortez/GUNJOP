@@ -1,6 +1,6 @@
 # Hallazgos
 
-Periodo: 15-ago a 15-sep de 2026, 6 volquetes, 8,747 ciclos. Fuente de cada cifra: [analysis/FINDINGS.md](../analysis/FINDINGS.md). «Balanza» = lectura de la balanza a bordo (`toneladas_reales`), no peso verdadero.
+Periodo: 15-ago a 14-sep de 2026, 6 volquetes, 8,747 ciclos. Fuente de cada cifra: [analysis/FINDINGS.md](../analysis/FINDINGS.md). «Balanza» = lectura de la balanza a bordo (`toneladas_reales`), no peso verdadero.
 
 > Publicación de los agregados sujeta a autorización del titular de los datos.
 
@@ -19,7 +19,7 @@ Periodo: 15-ago a 15-sep de 2026, 6 volquetes, 8,747 ciclos. Fuente de cada cifr
 | Cifra                   | Valor                                                                               |
 | ----------------------- | ----------------------------------------------------------------------------------- |
 | No registrado en un mes | **195,804 t (+10.7 %)**: 2,030,905 t balanza vs 1,835,101 t registro (8,664 ciclos) |
-| Estabilidad             | 9.0 %–11.3 % cada semana (W33–W38): sistémico                                       |
+| Estabilidad             | 9.0 %–11.3 % cada semana (W33–W38): sistémico. W33 y W38 son parciales (W38: 207 ciclos) |
 | Relación                | registro ≈ 231.9 − 0.086 × balanza; Spearman −0.63 (con balanza ≥ 150 t)            |
 | Por decil de carga      | El registro **baja** de 214.8 a 210.4 t mientras la balanza **sube** de 201 a 253 t |
 | Poder informativo       | Desviación estándar del registro 2.3 t vs ~12 t de la balanza                       |
@@ -64,15 +64,15 @@ El IC excluye cero por poco: es evidencia de apoyo, no concluyente. La densidad 
 
 El turno cambia a las 07:00 y 19:00. Se registra como retorno largo, no como demora. **Acción (supervisores):** mover el traspaso para que no ocurra durante el retorno vacío.
 
-## H5. Rankings por registro salen al revés — nivel 1
+## H5. Rankings por registro: orígenes al revés, palas débil — nivel 1
 
 | Cifra         | Valor                                              |
 | ------------- | -------------------------------------------------- |
-| Palas         | Spearman −0.58                                     |
-| Orígenes      | Spearman −0.79                                     |
+| Palas         | Spearman −0.58 (n = 9, p ≈ 0.10; −0.40 sin FR01, no significativo): inversión débil, sobre todo por FR01 |
+| Orígenes      | Spearman −0.79 (n = 8; −0.68 sin ripios): inversión clara |
 | FR01 (ripios) | Mayor registro (215.5 t) y menor balanza (198.9 t) |
 
-Grupos con n ≥ 50. Cualquier KPI o incentivo por registro premia al equipo equivocado.
+Grupos con n ≥ 50. Un KPI de orígenes por registro ordena al revés; uno de palas, solo con poca confianza. Conviene no usar el registro como base de incentivos hasta auditarlo.
 
 ## H6. Sobrecarga, **si** el registro es la carga objetivo — supuesto
 

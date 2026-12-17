@@ -12,7 +12,7 @@ the next action, and (d) know how to check whether it worked.
 ## 2. Participants
 
 - 1–2 people per role: gerente de operaciones, jefe de guardia, despachador,
-  responsable de planta, mantenimiento, planeamiento, operador (5–14 people).
+  responsable de planta, mantenimiento, planificador, operador (5–14 people).
 - Exclude anyone who helped build Brecha.
 - Device: the participant's usual one (desktop at the office, phone in the field).
   Test both widths: 1440 px and 390 px.
@@ -80,7 +80,7 @@ Legend: ✓ pass · ✗ failed on first pass (fixed, see 6.2) · ~ partial.
 | Despachador | ✓ | ✓ | ✓ | ✗→✓ | ✓ | ✓ | ✓ | ✓ |
 | Planta | ✓ | ✓ | ✓ | ✗→✓ | ✓ | ✓ | ✓ | ✓ |
 | Mantenimiento | ✓ | ✓ | ✓ | ✗→✓ | ✓ | ✓ | ✓ | ✓ |
-| Planeamiento | ✓ | ✓ | ✓ | ✗→✓ | ✓ | ✓ | ✓ | ✓ |
+| Planificador | ✓ | ✓ | ✓ | ✗→✓ | ✓ | ✓ | ✓ | ✓ |
 | Operador | ✓ | ✓ | ✓ | ✗→✓ | ✓ | ✓ | ✓ | ✓ |
 
 Item 8 was checked on the Medición stage (`decision-relevo-medicion-*.png`): the verdict

@@ -24,7 +24,7 @@ GRAY = "#b9bec6"  # de-emphasised context
 INK = "#191919"
 INK2 = "#666666"
 GRID = "#e6e8eb"
-SRC = "Fuente: ciclos, mes analizado (15-ago a 15-sep 2026); agregados"
+SRC = "Fuente: ciclos, mes analizado (15-ago a 14-sep 2026); agregados"
 
 W, DPI = 16, 100  # 1600 px wide
 plt.rcParams.update(
@@ -371,7 +371,7 @@ def chart4():
         0.04,
         0.085,
         f"n = {num(f['fe_n'])} viajes en {num(f['fe_clusters'])} clústeres "
-        "(camión x cuadrilla x fecha de turno); efectos fijos camión x origen x destino. "
+        "(camión × guardia × fecha); efectos fijos camión x origen x destino. "
         "El IC excluye 0 por poco: evidencia de apoyo, no concluyente.",
         fontsize=11,
         color=INK2,

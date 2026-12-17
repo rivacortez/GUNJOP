@@ -66,6 +66,7 @@ Imprecisiones conocidas de la imagen:
 | Almacenamiento derivado en PostgreSQL a partir de la fuente                     | No se escribió nada en la fuente (solo lectura). Los agregados son CSV/JSON; el Postgres de Render guarda solo el estado de las decisiones |
 | «Sin backend en la nube»; publicación en GitHub Pages                           | Se construyó una API (FastAPI en Render) y la SPA va en Vercel                                                                             |
 | Docker como entorno de despliegue                                               | Docker solo para el `docker compose` local; Render usa runtime nativo de Python                                                            |
+| «No se utilizan simulaciones» | La app sí tiene un simulador contrafactual |
 | «Processamiento»                                                                | Error de ortografía: «Procesamiento»                                                                                                       |
 
 ## Seguridad

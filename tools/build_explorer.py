@@ -147,7 +147,7 @@ code { font-family: ui-monospace, Consolas, monospace; font-size: 12px; }
 <div class="wrap">
   <header>
     <h1>Explorador local · Reto acarreo</h1>
-    <p>Base de datos del reto · 2026-08-15 → 2026-09-15 · lectura de solo consulta</p>
+    <p>Base de datos del reto · 2026-08-15 → 2026-09-14 · lectura de solo consulta</p>
   </header>
   <div class="notice"><strong>Archivo local con datos confidenciales.</strong> Vive en <code>data/</code>, que está en <code>.gitignore</code>. No lo subas al repo ni lo publiques.</div>
 
