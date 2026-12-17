@@ -10,7 +10,6 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { PROCESSING_NOTE, STORAGE_NOTE } from "../repo";
-import { STAGES } from "../domain/loop";
 
 const CONTRAST: [string, string][] = [
   ["Muestra indicadores", "Descubre situaciones que requieren intervención"],
@@ -112,13 +111,13 @@ export default function About() {
       <Section
         id="loop"
         title="El ciclo cerrado"
-        intro="Cada decisión recorre las seis etapas. Una intervención que no funcionó también se registra como aprendizaje y abre una nueva vuelta."
+        intro="Cada decisión pasa por tres fases: decidir, ejecutar y medir. Una intervención que no funcionó también se registra como aprendizaje y abre una nueva vuelta."
       >
         <ol className="loop" aria-label="Etapas del ciclo">
-          {STAGES.map((s) => (
-            <li key={s.id}>{s.short}</li>
-          ))}
-          <li className="back">y de vuelta a Descubrir</li>
+          <li>Decidir</li>
+          <li>Ejecutar</li>
+          <li>Medir</li>
+          <li className="back">y de vuelta a Decidir</li>
         </ol>
       </Section>
 

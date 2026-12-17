@@ -44,7 +44,7 @@ flowchart LR
 
 La unidad es la **decisión pendiente**: qué sabemos → por qué importa → cómo lo sabemos → qué hacer → beneficio → cómo verificarlo.
 
-![Decisión del relevo, etapa de medición](screenshots/decision-relevo-medicion-1440-light.png)
+![Decisión del relevo, fase Decidir](screenshots/decision-relevo-medicion-1440-light.png)
 
 | Vista                | Captura                                                                          |
 | -------------------- | -------------------------------------------------------------------------------- |

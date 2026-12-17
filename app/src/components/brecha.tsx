@@ -148,13 +148,21 @@ export function Status({
 }) {
   return (
     <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground">
-      <span aria-hidden="true" className={cn("size-2 shrink-0 rounded-full", DOT[tone])} />
+      <span
+        aria-hidden="true"
+        className={cn("size-2 shrink-0 rounded-full", DOT[tone])}
+      />
       {children}
     </span>
   );
 }
 
-const CERTAINTY_TEXT = ["", "Certeza condicionada", "Certeza media", "Certeza alta"];
+const CERTAINTY_TEXT = [
+  "",
+  "Certeza condicionada",
+  "Certeza media",
+  "Certeza alta",
+];
 /** Evidence strength: 3-dot meter with a text label. */
 export function Certainty({ level }: { level: 1 | 2 | 3 }) {
   return (
@@ -176,7 +184,13 @@ export function Certainty({ level }: { level: 1 | 2 | 3 }) {
 }
 
 /** Numbered source footnotes: one compact list instead of a disclosure per number. */
-export function Sources({ k, label = "Fuentes" }: { k: SourceKey[]; label?: string }) {
+export function Sources({
+  k,
+  label = "Fuentes",
+}: {
+  k: SourceKey[];
+  label?: string;
+}) {
   return (
     <Accordion type="single" collapsible className="w-full">
       <AccordionItem value="sources" className="border-0">
@@ -212,10 +226,17 @@ export function EmptyState({
 }) {
   return (
     <div className="grid justify-items-start gap-1.5 rounded-lg border border-dashed border-input px-4 py-3">
-      <p className={cn("text-sm", children ? "font-semibold" : "text-muted-foreground")}>
+      <p
+        className={cn(
+          "text-sm",
+          children ? "font-semibold" : "text-muted-foreground",
+        )}
+      >
         {title}
       </p>
-      {children && <p className="max-w-[60ch] text-sm text-muted-foreground">{children}</p>}
+      {children && (
+        <p className="max-w-[60ch] text-sm text-muted-foreground">{children}</p>
+      )}
       {action}
     </div>
   );
@@ -267,7 +288,8 @@ export function Tile({
   src?: SourceKey[];
 }) {
   // "195.8 kt" -> number + muted unit; non-matching values render as-is.
-  const m = typeof v === "string" ? /^(.*?\d[\d.,\s]*)(\s[^\d\s].*)$/.exec(v) : null;
+  const m =
+    typeof v === "string" ? /^(.*?\d[\d.,\s]*)(\s[^\d\s].*)$/.exec(v) : null;
   return (
     <Card
       className={cn(

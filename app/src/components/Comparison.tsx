@@ -6,6 +6,7 @@ import type { Comparison, Verdict } from "../verify/compare";
 import { fmt0, fmt1, fmt2 } from "../lib/format";
 import { fmtRange } from "../lib/range";
 import { Disclosure, type Tone } from "./brecha";
+import { plainWords } from "../lib/plain";
 import { sourceText, type SourceKey } from "../lib/sources";
 
 const TONE: Record<Verdict, Tone> = {
@@ -110,7 +111,7 @@ export function ComparisonView({
         className={`grid gap-1 border-l-4 pl-4 ${RULE[tone]}`}
       >
         <p className="text-sm text-muted-foreground">
-          ¿Funcionó el cambio en {c.label.toLowerCase()}?
+          ¿Funcionó el cambio en {plainWords(c.label).toLowerCase()}?
         </p>
         <p className="text-xl leading-snug font-semibold text-balance">
           {answer.title}

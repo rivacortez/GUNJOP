@@ -372,7 +372,7 @@ export default function Verifier() {
         <p className="sub">
           {baseline.label}. Del más lejano de su meta al más cercano; la marca
           vertical es la meta. Para saber si un cambio concreto funcionó, usa la
-          etapa «Medición» de cada decisión.
+          fase «Medir» de cada decisión.
         </p>
         <Src k={["baseline", "catalogue"]} />
         {!result && (

@@ -1,9 +1,9 @@
-/* One pending decision, as a closed loop:
-   Descubrimiento → Demostración → Decisión → Intervención → Medición → Aprendizaje.
+/* One pending decision, as a closed loop shown in three phases:
+   Decidir → Ejecutar → Medir. The six domain stages (Descubrimiento … Aprendizaje)
+   are untouched; PHASES below is a pure presentation mapping over them.
    Statistics are backing, never the product: plain answers first, evidence below. */
 import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { cn } from "@/lib/utils";
 import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
@@ -38,12 +38,21 @@ import {
   Src,
   Tile,
 } from "../components/brecha";
-import { Check, ChevronLeft, ChevronRight, Upload } from "lucide-react";
-import { useId, useState, type ReactNode } from "react";
+import { plainWords } from "../lib/plain";
+import {
+  Check,
+  ChevronLeft,
+  ChevronRight,
+  CircleCheck,
+  Lock,
+  Upload,
+} from "lucide-react";
+import { useId, useRef, useState, type ReactNode } from "react";
 import { ComparisonView } from "../components/Comparison";
 import { fmtRange } from "../lib/range";
 import {
   RELEVO,
+  RELEVO_DEFAULT_PCT,
   RELEVO_DEFINITION,
   baseline,
   catalogue,
@@ -61,11 +70,11 @@ import {
   DECISION_LABEL,
   LEARNING_LABEL,
   STAGES,
-  currentStage,
   stageDone,
   useLoop,
   type DecisionVerdict,
   type LearningVerdict,
+  type LoopState,
   type StageId,
 } from "../domain/loop";
 import {
@@ -78,7 +87,7 @@ import {
   relevoTarget,
 } from "../domain/protocols";
 import { ROLES, roleById, type RoleId } from "../domain/roles";
-import { fmt0, fmt1, fmt2, fmtDate, formatKpi, kt } from "../lib/format";
+import { fmt0, fmt1, fmtDate, formatKpi, kt } from "../lib/format";
 import { CASE_SRC } from "../lib/sources";
 import { hashParam, useRole } from "../lib/store";
 import { CASE_METRIC, type Comparison } from "../verify/compare";
@@ -97,12 +106,82 @@ const TODAY = new Date().toISOString().slice(0, 10);
 const SEV = { critical: 4, serious: 3, warning: 2, neutral: 1 } as const;
 const CERT = { alta: 3, media: 2, condicionada: 1 } as const;
 
+/* ---------- presentation phases over the six domain stages ---------- */
+
+type PhaseId = "decidir" | "ejecutar" | "medir";
+const PHASES: { id: PhaseId; label: string; stages: StageId[] }[] = [
+  {
+    id: "decidir",
+    label: "Decidir",
+    stages: ["descubrimiento", "demostracion", "decision"],
+  },
+  { id: "ejecutar", label: "Ejecutar", stages: ["intervencion"] },
+  { id: "medir", label: "Medir", stages: ["medicion", "aprendizaje"] },
+];
+const STAGE_PHASE: Record<StageId, PhaseId> = {
+  descubrimiento: "decidir",
+  demostracion: "decidir",
+  decision: "decidir",
+  intervencion: "ejecutar",
+  medicion: "medir",
+  aprendizaje: "medir",
+};
+
+/** A phase is complete when its last stage is: an approved decision, the intervention, the closed cycle. */
+function phaseDone(loop: LoopState | undefined, id: PhaseId): boolean {
+  if (id === "decidir") return loop?.decision?.verdict === "aprobar";
+  if (id === "ejecutar") return stageDone(loop, "intervencion");
+  return stageDone(loop, "aprendizaje");
+}
+
+/** One-line reason when a phase cannot be opened yet; null when it is available. */
+function phaseLock(loop: LoopState | undefined, id: PhaseId): string | null {
+  if (id === "decidir") return null;
+  if (!loop?.decision) return "Primero registra la decisión.";
+  if (loop.decision.verdict !== "aprobar")
+    return `La decisión está ${DECISION_LABEL[loop.decision.verdict].toLowerCase()}: apruébala para ejecutar.`;
+  if (id === "medir" && !loop.intervention)
+    return "Primero registra la intervención.";
+  return null;
+}
+
+/** First phase that still needs work; the last one when the whole cycle is closed. */
+function firstOpenPhase(loop: LoopState | undefined): PhaseId {
+  return PHASES.find((p) => !phaseDone(loop, p.id))?.id ?? "medir";
+}
+
+/* Plain one-liners for "what to do" per case (the domain objectives stay as stored). */
+const DO_THIS: Record<CaseId, { title: string; lead: string }> = {
+  relevo: {
+    title: "Piloto de relevo que no alargue el regreso sin carga",
+    lead: "Prueba en una sola guardia un relevo que no alargue el regreso sin carga (retorno vacío) y mide cuánto baja la demora.",
+  },
+  registro: {
+    title: "Comparar el registro de despacho con la balanza",
+    lead: "Pesa algunos volquetes y compara con la balanza y con el despacho, para decidir cuál medición usar como referencia oficial.",
+  },
+  carga: {
+    title: "Validar los límites de carga con el fabricante",
+    lead: "Confirma la carga objetivo del volquete y la calibración de la balanza antes de cambiar la forma de cargar.",
+  },
+  telemetria: {
+    title: "Reparar la telemetría de los volquetes",
+    lead: "Revisa los equipos que dejan de transmitir o envían lecturas imposibles, y mide con un periodo completo después.",
+  },
+  higiene: {
+    title: "Validar los datos al cerrar cada viaje",
+    lead: "Pon reglas en el ingreso de despacho para que ningún viaje se cierre con datos faltantes o imposibles.",
+  },
+};
+
 export default function Decision({ id }: { id: string }) {
   const c = caseById(id);
-  const [stage, setStage] = useState<StageId | null>(
-    () => (hashParam("etapa") as StageId | null) ?? null,
-  );
+  const [picked, setPicked] = useState<PhaseId | null>(() => {
+    const s = hashParam("etapa") as StageId | null;
+    return s && STAGE_PHASE[s] ? STAGE_PHASE[s] : null;
+  });
   const { loops, log } = useLoop();
+  const topRef = useRef<HTMLDivElement>(null);
   if (!c) {
     return (
       <PageHead eyebrow="Decisión" title="Decisión no encontrada">
@@ -112,8 +191,14 @@ export default function Decision({ id }: { id: string }) {
   }
   const d = decisionFor(c.id);
   const loop = loops[c.id];
-  const active = stage ?? currentStage(loop);
+  // A locked phase can never be shown, even from a stale link or after a new round.
+  const active: PhaseId =
+    picked && !phaseLock(loop, picked) ? picked : firstOpenPhase(loop);
   const caseLog = log.filter((e) => e.caseId === c.id);
+  const go = (p: PhaseId) => {
+    setPicked(p);
+    topRef.current?.scrollIntoView({ block: "start" });
+  };
 
   return (
     <>
@@ -128,67 +213,43 @@ export default function Decision({ id }: { id: string }) {
           </BreadcrumbItem>
         </BreadcrumbList>
       </Breadcrumb>
-      <PageHead
-        eyebrow={`Decisión pendiente · Caso ${c.number} · ${c.title}`}
-        title={d.question}
-      >
-        <div className="row">
+      <header className="page-head" ref={topRef}>
+        <h1 className="max-w-[28ch] sm:max-w-[40ch]">{d.question}</h1>
+        <div className="row gap-x-4">
           <Severity level={SEV[c.priority]} label={c.priorityLabel} />
           <CertaintyMark level={CERT[c.certainty]} />
           <span className="small muted">Responsable: {c.ownerLabel}</span>
         </div>
-      </PageHead>
+      </header>
 
-      <Panel className="border-l-4 border-l-primary" aria-labelledby="rec">
-        <h2 className="eyebrow" id="rec">
-          Decisión recomendada
-        </h2>
-        <p className="rec-title">{d.recommendation}</p>
-        <p className="max-w-[68ch] text-muted-foreground">
-          {d.recommendationDetail}
-        </p>
-        <Disclosure title="Ver las seis preguntas" className="-mb-1">
-          <h3 className="sr-only">Seis preguntas sobre esta decisión</h3>
-          <dl className="grid border-t text-sm">
-            {SIX_QUESTIONS.map((q) => (
-              <div
-                key={q.key}
-                className="grid gap-x-6 gap-y-1 border-b py-3 sm:grid-cols-[200px_minmax(0,1fr)]"
-              >
-                <dt className="font-semibold">{q.q}</dt>
-                <dd className="m-0 max-w-[68ch] leading-relaxed text-muted-foreground">
-                  {d.answers[q.key]}
-                </dd>
-              </div>
-            ))}
-          </dl>
-          <Src
-            k={[...CASE_SRC[c.id], "catalogue"]}
-            label="¿De dónde salen estas cifras?"
-          />
-        </Disclosure>
-      </Panel>
+      <Stepper loop={loop} active={active} onStep={go} />
 
-      <Tabs
-        value={active}
-        onValueChange={(v) => setStage(v as StageId)}
-        className="gap-6"
+      <section
+        aria-label={`Fase: ${PHASES.find((p) => p.id === active)?.label}`}
+        className="grid min-w-0 gap-8"
       >
-        <Stepper loop={loop} active={active} onStep={setStage} />
-        <TabsContent value={active} asChild>
-          <section
-            aria-label="Contenido de la etapa"
-            className="grid min-w-0 gap-6"
-          >
-            {active === "descubrimiento" && <Discovery id={c.id} />}
-            {active === "demostracion" && <Demonstration id={c.id} />}
-            {active === "decision" && <DecideStep id={c.id} />}
-            {active === "intervencion" && <InterveneStep id={c.id} />}
-            {active === "medicion" && <MeasureStep id={c.id} />}
-            {active === "aprendizaje" && <LearnStep id={c.id} />}
-          </section>
-        </TabsContent>
-      </Tabs>
+        {active === "decidir" && (
+          <DecidePhase
+            key={`${c.id}-decidir`}
+            id={c.id}
+            onApproved={() => go("ejecutar")}
+          />
+        )}
+        {active === "ejecutar" && (
+          <ExecutePhase
+            key={`${c.id}-ejecutar`}
+            id={c.id}
+            onSaved={() => go("medir")}
+          />
+        )}
+        {active === "medir" && (
+          <MeasurePhase
+            key={`${c.id}-medir`}
+            id={c.id}
+            onRestart={() => go("decidir")}
+          />
+        )}
+      </section>
 
       <section
         aria-labelledby="log"
@@ -222,8 +283,8 @@ export default function Decision({ id }: { id: string }) {
                     <TableCell>
                       {STAGES.find((s) => s.id === e.stage)?.label}
                     </TableCell>
-                    <TableCell>{e.what}</TableCell>
-                    <TableCell>{e.why}</TableCell>
+                    <TableCell>{plainWords(e.what)}</TableCell>
+                    <TableCell>{plainWords(e.why)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>
@@ -250,8 +311,8 @@ function formatWhen(iso: string) {
     : t.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
 }
 
-/* Stage header: what this stage is for, in one line. */
-function StageHead({
+/* Phase header: what this phase is for, in one line. */
+function PhaseHead({
   title,
   children,
 }: {
@@ -268,193 +329,392 @@ function StageHead({
   );
 }
 
-/* Progress-line stepper that always fits its width. Keeps Tabs semantics
-   (arrow keys, aria-selected) from md up; below that it collapses to
-   "Paso n de 6 · Etapa" with previous / next. */
+/* Three-step progress that always fits its width. Plain buttons with no
+   background on active, hover or focus: active = filled circle + bold label,
+   done = check, locked = muted with a lock and a one-line reason. */
 function Stepper({
   loop,
   active,
   onStep,
 }: {
-  loop: Parameters<typeof stageDone>[0];
-  active: StageId;
-  onStep: (s: StageId) => void;
+  loop: LoopState | undefined;
+  active: PhaseId;
+  onStep: (p: PhaseId) => void;
 }) {
-  const idx = STAGES.findIndex((s) => s.id === active);
-  const prev = STAGES[idx - 1];
-  const next = STAGES[idx + 1];
+  const idx = PHASES.findIndex((p) => p.id === active);
+  const prev = PHASES[idx - 1];
+  const next = PHASES[idx + 1];
+  const nextLock = next ? phaseLock(loop, next.id) : null;
   return (
-    <>
-      <div className="no-print flex items-center justify-between gap-2 md:hidden">
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={prev ? `Etapa anterior: ${prev.label}` : "Etapa anterior"}
-          disabled={!prev}
-          onClick={() => prev && onStep(prev.id)}
-        >
-          <ChevronLeft aria-hidden="true" />
-        </Button>
-        <p className="text-center text-sm font-semibold" aria-live="polite">
-          Paso {idx + 1} de {STAGES.length} · {STAGES[idx]?.label}
-        </p>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          aria-label={
-            next ? `Etapa siguiente: ${next.label}` : "Etapa siguiente"
-          }
-          disabled={!next}
-          onClick={() => next && onStep(next.id)}
-        >
-          <ChevronRight aria-hidden="true" />
-        </Button>
+    <nav aria-label="Fases de la decisión" className="no-print">
+      <div className="grid gap-1 md:hidden">
+        <div className="flex items-center justify-between gap-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={prev ? `Fase anterior: ${prev.label}` : "Fase anterior"}
+            disabled={!prev}
+            onClick={() => prev && onStep(prev.id)}
+          >
+            <ChevronLeft aria-hidden="true" />
+          </Button>
+          <p className="text-center text-sm font-semibold" aria-live="polite">
+            Paso {idx + 1} de {PHASES.length} · {PHASES[idx]?.label}
+          </p>
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            aria-label={
+              next ? `Fase siguiente: ${next.label}` : "Fase siguiente"
+            }
+            disabled={!next || !!nextLock}
+            onClick={() => next && !nextLock && onStep(next.id)}
+          >
+            <ChevronRight aria-hidden="true" />
+          </Button>
+        </div>
+        {nextLock && (
+          <p className="flex items-center justify-center gap-1.5 text-center text-sm text-muted-foreground">
+            <Lock aria-hidden="true" className="size-3.5 shrink-0" />
+            {nextLock}
+          </p>
+        )}
       </div>
-      <TabsList
-        aria-label="Ciclo de la decisión"
-        variant="bare"
-        className="no-print hidden grid-cols-6 gap-0 rounded-none md:grid"
-      >
-        {STAGES.map((s, i) => {
-          const done = stageDone(loop, s.id);
+      <ol className="m-0 hidden list-none grid-cols-3 p-0 md:grid">
+        {PHASES.map((p, i) => {
+          const done = phaseDone(loop, p.id);
+          const lock = phaseLock(loop, p.id);
+          const isActive = p.id === active;
           return (
-            <TabsTrigger
-              key={s.id}
-              value={s.id}
-              className={cn(
-                "group/step relative h-auto min-h-11 min-w-0 flex-col items-center justify-start gap-1.5 rounded-none border-0 bg-transparent px-1 pt-0 pb-1 text-[13px] font-medium whitespace-normal text-muted-foreground shadow-none! data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground",
-                i > 0 &&
-                  "before:absolute before:top-4 before:right-1/2 before:left-[-50%] before:h-px before:bg-border",
-                i > 0 &&
-                  stageDone(loop, STAGES[i - 1]!.id) &&
-                  "before:bg-primary",
+            <li key={p.id} className="relative min-w-0">
+              {i > 0 && (
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "absolute top-4 right-1/2 left-[-50%] h-px bg-border",
+                    phaseDone(loop, PHASES[i - 1]!.id) && "bg-primary",
+                  )}
+                />
               )}
-            >
-              <span
-                aria-hidden="true"
+              <button
+                type="button"
+                disabled={!!lock}
+                aria-current={isActive ? "step" : undefined}
+                onClick={() => onStep(p.id)}
                 className={cn(
-                  "relative z-10 inline-grid size-8 place-items-center rounded-full border border-input bg-background text-[13px] font-semibold tabular-nums",
-                  done && "border-primary text-primary",
-                  "group-data-[state=active]/step:border-primary group-data-[state=active]/step:bg-primary group-data-[state=active]/step:text-primary-foreground",
+                  "relative z-10 mx-auto flex w-full cursor-pointer flex-col items-center gap-1.5 rounded-md bg-transparent px-2 pb-1 text-[13px] text-muted-foreground outline-none hover:bg-transparent focus-visible:ring-[3px] focus-visible:ring-ring/50 disabled:cursor-not-allowed",
+                  isActive && "font-semibold text-foreground",
+                  !isActive && !lock && "hover:text-foreground",
                 )}
               >
-                {done ? <Check className="size-4" /> : i + 1}
-              </span>
-              <span className="text-center leading-tight">
-                {s.label}
-                {done && <span className="sr-only"> (completada)</span>}
-              </span>
-            </TabsTrigger>
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "inline-grid size-8 place-items-center rounded-full border border-input bg-background text-[13px] font-semibold tabular-nums",
+                    done && "border-primary text-primary",
+                    isActive &&
+                      "border-primary bg-primary text-primary-foreground",
+                  )}
+                >
+                  {lock ? (
+                    <Lock className="size-4" />
+                  ) : done ? (
+                    <Check className="size-4" />
+                  ) : (
+                    i + 1
+                  )}
+                </span>
+                <span className="text-center text-sm leading-tight">
+                  {p.label}
+                  {done && <span className="sr-only"> (completada)</span>}
+                </span>
+                {lock && (
+                  <span className="max-w-[24ch] text-center text-xs leading-snug">
+                    {lock}
+                  </span>
+                )}
+              </button>
+            </li>
           );
         })}
-      </TabsList>
-    </>
+      </ol>
+    </nav>
   );
 }
 
-function Discovery({ id }: { id: CaseId }) {
+/* ---------- Phase 1: Decidir ---------- */
+
+function DecidePhase({
+  id,
+  onApproved,
+}: {
+  id: CaseId;
+  onApproved: () => void;
+}) {
   const c = caseById(id)!;
+  const d = decisionFor(id);
+  const { loops, setStage } = useLoop();
+  const [viewRole] = useRole();
+  const prev = loops[id]?.decision;
+  const [verdict, setVerdict] = useState<DecisionVerdict>(
+    prev?.verdict ?? "aprobar",
+  );
+  const [why, setWhy] = useState(prev?.justification ?? "");
+  const [role, setRole] = useState<RoleId>(
+    prev?.role ?? (viewRole === "todos" ? "gerente" : viewRole),
+  );
+  const [date, setDate] = useState(prev?.date ?? TODAY);
+  const [error, setError] = useState("");
+  const whyId = useId();
+  const dateId = useId();
   const [lead, ...more] = c.whatHappens;
   const main = c.impact.slice(0, 3);
   const rest = c.impact.slice(3);
   return (
     <>
-      <StageHead title="¿Qué está pasando?">{lead}</StageHead>
-      <div className="grid gap-3">
+      <section className="grid gap-4">
+        <PhaseHead title="¿Qué está pasando?">
+          {plainWords(lead ?? "", true)}
+        </PhaseHead>
         <div className="tiles">
           {main.map((it) => (
-            <Tile key={it.label} k={it.label} v={it.value} d={it.note} />
+            <Tile
+              key={it.label}
+              k={plainWords(it.label)}
+              v={plainWords(it.value)}
+              d={it.note ? plainWords(it.note) : undefined}
+            />
           ))}
         </div>
-        {(more.length > 0 || rest.length > 0) && (
-          <Disclosure title="Ver detalle">
-            <div className="grid gap-3">
-              {more.map((p, i) => (
-                <p key={i} className="max-w-[78ch] text-sm">
-                  {p}
-                </p>
-              ))}
-              {rest.length > 0 && (
-                <dl className="qa">
-                  {rest.map((it) => (
-                    <div key={it.label} className="contents">
-                      <dt>{it.label}</dt>
-                      <dd>
-                        <strong className="tabular-nums">{it.value}</strong>
-                        <span className="text-muted-foreground">
-                          {" "}
-                          · {it.note}
-                        </span>
-                      </dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
-          </Disclosure>
-        )}
-        <Src k={CASE_SRC[id]} />
-      </div>
+      </section>
+
+      <Panel className="border-l-4 border-l-primary" aria-labelledby="rec">
+        <h2 className="eyebrow" id="rec">
+          Decisión recomendada
+        </h2>
+        <p className="rec-title">{plainWords(d.recommendation)}</p>
+        <p className="max-w-[68ch] text-muted-foreground">
+          {plainWords(d.recommendationDetail, !/retorno vacío/.test(lead ?? ""))}
+        </p>
+        <Disclosure title="Ver evidencia" className="-mb-1">
+          <Evidence id={id} more={more} rest={rest} />
+        </Disclosure>
+      </Panel>
+
+      <form
+        className="grid max-w-2xl gap-4"
+        aria-labelledby="decide-form"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (why.trim().length < 10) {
+            setError("Escribe una justificación (al menos 10 caracteres).");
+            return;
+          }
+          setError("");
+          setStage(
+            id,
+            "decision",
+            { verdict, justification: why.trim(), role, date },
+            {
+              stage: "decision",
+              role,
+              what: `Decisión: ${DECISION_LABEL[verdict]}`,
+              why: why.trim(),
+            },
+          );
+          if (verdict === "aprobar") onApproved();
+        }}
+      >
+        <h2 id="decide-form" className="text-lg">
+          Tu decisión
+        </h2>
+        <RadioChoices
+          legend="¿Qué decides?"
+          value={verdict}
+          onChange={setVerdict}
+          options={[
+            { value: "aprobar", label: "Aprobar" },
+            { value: "postergar", label: "Postergar" },
+            { value: "rechazar", label: "Rechazar" },
+          ]}
+        />
+        <Field
+          label="Justificación"
+          required
+          htmlFor={whyId}
+          error={error}
+          hint={
+            <span className="tabular-nums">
+              {why.trim().length} de 10 caracteres como mínimo
+            </span>
+          }
+        >
+          <Textarea
+            id={whyId}
+            rows={2}
+            className="min-h-16"
+            value={why}
+            onChange={(e) => {
+              setWhy(e.target.value);
+              if (error) setError("");
+            }}
+            required
+            aria-invalid={error ? true : undefined}
+            placeholder="Por qué se decide esto, con qué condiciones"
+          />
+        </Field>
+        <div className="action-meta">
+          <RoleSelect
+            value={role}
+            onChange={setRole}
+            label="Quién decide (rol)"
+          />
+          <Field label="Fecha" required htmlFor={dateId}>
+            <Input
+              id={dateId}
+              type="date"
+              value={date}
+              onChange={(e) => setDate(e.target.value)}
+              required
+            />
+          </Field>
+        </div>
+        <div className="row">
+          <Button type="submit">Registrar decisión</Button>
+          {prev && (
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <CircleCheck
+                aria-hidden="true"
+                className="size-4 shrink-0"
+                style={{ color: "var(--good-text)" }}
+              />
+              Registrada: {DECISION_LABEL[prev.verdict]} por{" "}
+              {roleById(prev.role).name}, {fmtDate(prev.date)}
+            </span>
+          )}
+        </div>
+      </form>
     </>
   );
 }
 
-function Demonstration({ id }: { id: CaseId }) {
+/* Everything that backs the recommendation, behind "Ver evidencia". */
+function Evidence({
+  id,
+  more,
+  rest,
+}: {
+  id: CaseId;
+  more: string[];
+  rest: { label: string; value: string; note?: string }[];
+}) {
   const c = caseById(id)!;
+  const d = decisionFor(id);
   return (
-    <>
-      <StageHead title="¿Por qué confiar?">
-        Cada evidencia indica su respaldo: alto (observable y reproducible),
-        medio (indirecta) o condicionado (depende de un dato que la operación
-        debe confirmar).
-      </StageHead>
-      <ul className="m-0 grid list-none divide-y p-0">
-        {c.evidence.map((e, i) => (
-          <li key={i} className="grid gap-1.5 py-3 first:pt-0">
-            <CertaintyMark level={CERT[e.certainty]} />
-            <p className="max-w-[78ch]">{e.text}</p>
-          </li>
-        ))}
-      </ul>
+    <div className="grid gap-6">
+      {(more.length > 0 || rest.length > 0) && (
+        <div className="grid gap-3">
+          {more.map((p, i) => (
+            <p key={i} className="max-w-[78ch] text-sm">
+              {plainWords(p)}
+            </p>
+          ))}
+          {rest.length > 0 && (
+            <dl className="qa">
+              {rest.map((it) => (
+                <div key={it.label} className="contents">
+                  <dt>{plainWords(it.label)}</dt>
+                  <dd>
+                    <strong className="tabular-nums">
+                      {plainWords(it.value)}
+                    </strong>
+                    <span className="text-muted-foreground">
+                      {it.note ? ` · ${plainWords(it.note)}` : ""}
+                    </span>
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
+        </div>
+      )}
+
+      <div className="grid gap-2">
+        <h3>¿Por qué confiar?</h3>
+        <p className="max-w-[78ch] text-sm text-muted-foreground">
+          Cada evidencia indica su respaldo: alto (observable y reproducible),
+          medio (indirecta) o condicionado (depende de un dato que la operación
+          debe confirmar).
+        </p>
+        <ul className="m-0 grid list-none divide-y p-0">
+          {c.evidence.map((e, i) => (
+            <li key={i} className="grid gap-1.5 py-3 first:pt-2">
+              <CertaintyMark level={CERT[e.certainty]} />
+              <p className="max-w-[78ch]">{plainWords(e.text)}</p>
+            </li>
+          ))}
+        </ul>
+      </div>
+
       <CaseChart id={id} />
+
       <div className="grid gap-2">
         <h3>¿Qué no sabemos todavía?</h3>
         <ul className="plain">
           {c.unknowns.map((u, i) => (
-            <li key={i}>{u}</li>
+            <li key={i}>{plainWords(u)}</li>
           ))}
         </ul>
       </div>
+
       {c.notes && c.notes.length > 0 && (
         <Callout tone="info">
           {c.notes.length === 1 ? (
-            c.notes[0]
+            plainWords(c.notes[0]!)
           ) : (
             <ul className="plain">
               {c.notes.map((n, i) => (
-                <li key={i}>{n}</li>
+                <li key={i}>{plainWords(n)}</li>
               ))}
             </ul>
           )}
         </Callout>
       )}
-      <Disclosure title="Ver detalle: fuentes de cada evidencia y detalle técnico">
+
+      <div className="grid gap-2">
+        <h3>Las seis preguntas detrás de esta decisión</h3>
+        <dl className="grid border-t text-sm">
+          {SIX_QUESTIONS.map((q) => (
+            <div
+              key={q.key}
+              className="grid gap-x-6 gap-y-1 border-b py-3 sm:grid-cols-[200px_minmax(0,1fr)]"
+            >
+              <dt className="font-semibold">{q.q}</dt>
+              <dd className="m-0 max-w-[68ch] leading-relaxed text-muted-foreground">
+                {plainWords(d.answers[q.key])}
+              </dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+
+      <Disclosure title="Ver detalle: fuentes y detalle técnico">
         <div className="grid gap-4">
           <ul className="plain small">
             {c.evidence.map((e, i) => (
               <li key={i} className="break-words">
                 {e.tier && <strong>{e.tier}. </strong>}
-                ¿De dónde sale? {e.source}
+                ¿De dónde sale? {plainWords(e.source)}
               </li>
             ))}
           </ul>
           <dl className="qa">
             {c.technical.map((t) => (
               <div key={t.label} className="contents">
-                <dt>{t.label}</dt>
-                <dd>{t.value}</dd>
+                <dt>{plainWords(t.label)}</dt>
+                <dd>{plainWords(t.value)}</dd>
               </div>
             ))}
           </dl>
@@ -465,9 +725,13 @@ function Demonstration({ id }: { id: CaseId }) {
               </li>
             ))}
           </ul>
+          <Src
+            k={[...CASE_SRC[id], "catalogue"]}
+            label="¿De dónde salen estas cifras?"
+          />
         </div>
       </Disclosure>
-    </>
+    </div>
   );
 }
 
@@ -527,120 +791,15 @@ function RoleSelect({
   );
 }
 
-function DecideStep({ id }: { id: CaseId }) {
-  const { loops, setStage } = useLoop();
-  const [viewRole] = useRole();
-  const prev = loops[id]?.decision;
-  const [verdict, setVerdict] = useState<DecisionVerdict>(
-    prev?.verdict ?? "aprobar",
-  );
-  const [why, setWhy] = useState(prev?.justification ?? "");
-  const [role, setRole] = useState<RoleId>(
-    prev?.role ?? (viewRole === "todos" ? "gerente" : viewRole),
-  );
-  const [date, setDate] = useState(prev?.date ?? TODAY);
-  const [error, setError] = useState("");
-  const whyId = useId();
-  const dateId = useId();
-  return (
-    <>
-      <StageHead title="Decisión">
-        Tú decides: aprobar, postergar o rechazar la recomendación. La
-        justificación queda en la bitácora.
-      </StageHead>
-      {prev && (
-        <Callout tone="info">
-          Decisión registrada: <strong>{DECISION_LABEL[prev.verdict]}</strong>{" "}
-          por {roleById(prev.role).name} el {fmtDate(prev.date)}. «
-          {prev.justification}»
-        </Callout>
-      )}
-      <form
-        className="grid max-w-2xl gap-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (why.trim().length < 10) {
-            setError("Escribe una justificación (al menos 10 caracteres).");
-            return;
-          }
-          setError("");
-          setStage(
-            id,
-            "decision",
-            { verdict, justification: why.trim(), role, date },
-            {
-              stage: "decision",
-              role,
-              what: `Decisión: ${DECISION_LABEL[verdict]}`,
-              why: why.trim(),
-            },
-          );
-        }}
-      >
-        <RadioChoices
-          legend="¿Qué decide?"
-          value={verdict}
-          onChange={setVerdict}
-          options={[
-            { value: "aprobar", label: "Aprobar" },
-            { value: "postergar", label: "Postergar" },
-            { value: "rechazar", label: "Rechazar" },
-          ]}
-        />
-        <Field
-          label="Justificación"
-          required
-          htmlFor={whyId}
-          error={error}
-          hint={
-            <span className="tabular-nums">
-              {why.trim().length} de 10 caracteres como mínimo
-            </span>
-          }
-        >
-          <Textarea
-            id={whyId}
-            value={why}
-            onChange={(e) => {
-              setWhy(e.target.value);
-              if (error) setError("");
-            }}
-            required
-            aria-invalid={error ? true : undefined}
-            placeholder="Por qué se decide esto, con qué condiciones"
-          />
-        </Field>
-        <div className="action-meta">
-          <RoleSelect
-            value={role}
-            onChange={setRole}
-            label="Quién decide (rol)"
-          />
-          <Field label="Fecha" required htmlFor={dateId}>
-            <Input
-              id={dateId}
-              type="date"
-              value={date}
-              onChange={(e) => setDate(e.target.value)}
-              required
-            />
-          </Field>
-        </div>
-        <div>
-          <Button type="submit">Registrar decisión</Button>
-        </div>
-      </form>
-    </>
-  );
-}
+/* ---------- Phase 2: Ejecutar ---------- */
 
-function InterveneStep({ id }: { id: CaseId }) {
+function ExecutePhase({ id, onSaved }: { id: CaseId; onSaved: () => void }) {
   const p = PROTOCOLS[id];
+  const say = DO_THIS[id];
   const { loops, setStage } = useLoop();
   const { actions, update } = useActions();
   const prev = loops[id]?.intervention;
-  const decided = loops[id]?.decision;
-  const [pct, setPct] = useState(25);
+  const [pct, setPct] = useState(RELEVO_DEFAULT_PCT);
   const [copied, setCopied] = useState("");
   const sliderId = useId();
   const sliderLabel = useId();
@@ -649,7 +808,7 @@ function InterveneStep({ id }: { id: CaseId }) {
   const toId = useId();
   const [procedure, setProcedure] = useState(prev?.procedure ?? p.title);
   const [owner, setOwner] = useState<RoleId>(prev?.owner ?? p.owner);
-  const [from, setFrom] = useState(prev?.from ?? "");
+  const [from, setFrom] = useState(prev?.from ?? TODAY);
   const [to, setTo] = useState(prev?.to ?? "");
   const t = relevoTarget(pct / 100);
   const mine = actions.filter((a) => a.caseId === id);
@@ -666,26 +825,24 @@ function InterveneStep({ id }: { id: CaseId }) {
   };
   return (
     <>
-      <StageHead title="Intervención">{p.objective}</StageHead>
-      {!decided || decided.verdict !== "aprobar" ? (
-        <Callout tone="warn">
-          La decisión aún no está aprobada. Puedes preparar la propuesta, pero
-          la intervención solo debería empezar con una decisión aprobada.
-        </Callout>
-      ) : null}
-
-      <section className="grid gap-4" aria-labelledby="iv-proposal">
-        <div className="grid gap-1">
-          <h3 id="iv-proposal">{p.title}</h3>
-          <p className="small muted">
-            Borrador · Responsable sugerido: {p.ownerLabel}
+      <section className="grid gap-4" aria-labelledby="do-this">
+        <header className="grid gap-1">
+          <h2 id="do-this" className="text-lg">
+            {say.title}
+          </h2>
+          <p className="max-w-[90ch] text-sm text-muted-foreground">
+            {say.lead}
           </p>
-        </div>
+          <p className="small muted">
+            Responsable sugerido: {p.ownerLabel} · Borrador
+          </p>
+        </header>
+
         {p.slider && (
           <div className="grid gap-4">
             <div className="grid max-w-xl gap-1.5">
               <div id={sliderLabel} className="text-sm font-medium">
-                Objetivo de reducción del exceso de tiempo
+                ¿Cuánto quieres reducir la demora del relevo?
               </div>
               <div className="flex items-center gap-4">
                 <Slider
@@ -707,37 +864,40 @@ function InterveneStep({ id }: { id: CaseId }) {
                 </output>
               </div>
               <p className="small muted">
-                0 % deja todo como está; 100 % llega al retorno habitual (
+                0 % deja todo como hoy; 100 % llega al regreso habitual (
                 {fmt1(RELEVO_NORMAL_MIN)} min).
               </p>
             </div>
-            <div className="tiles">
-              <Tile
-                k="Retorno objetivo"
-                v={`${fmt2(t.targetMin)} min`}
-                d={`hoy ${fmt1(RELEVO_REF_MIN)} min durante el relevo`}
-              />
-              <Tile
-                k="Viajes por mes"
-                v={fmt0(t.trips)}
-                d={`de un techo teórico de ${fmt0(RELEVO_CEIL_TRIPS)}`}
-              />
-              <Tile
-                k="Tonelaje por mes"
-                v={kt(t.tonnes)}
-                d={`de un techo teórico de ${kt(RELEVO_CEIL_T)}`}
-              />
-            </div>
+            <p className="max-w-[68ch] text-base" aria-live="polite">
+              {pct === 0 ? (
+                <>
+                  Con <strong>0 %</strong> todo queda como hoy: el regreso sin
+                  carga sigue en <strong>{fmt1(RELEVO_REF_MIN)} min</strong>.
+                </>
+              ) : (
+                <>
+                  Con <strong>{pct} %</strong>, el regreso sin carga baja de{" "}
+                  {fmt1(RELEVO_REF_MIN)} a{" "}
+                  <strong>{fmt1(t.targetMin)} min</strong>: unos{" "}
+                  <strong>{fmt0(t.trips)} viajes</strong> y{" "}
+                  <strong>{kt(t.tonnes)}</strong> más al mes{" "}
+                  <span className="text-muted-foreground">
+                    (máximo posible: {fmt0(RELEVO_CEIL_TRIPS)} viajes,{" "}
+                    {kt(RELEVO_CEIL_T)}).
+                  </span>
+                </>
+              )}
+            </p>
             <Disclosure title="Ver cómo se calcula">
               <ul className="plain small">
                 <li>
-                  Retorno durante el relevo: {fmt1(RELEVO_REF_MIN)} min (
-                  {RELEVO_DEFINITION}). Retorno habitual{" "}
+                  Regreso sin carga durante el relevo: {fmt1(RELEVO_REF_MIN)}{" "}
+                  min ({plainWords(RELEVO_DEFINITION)}). Regreso habitual{" "}
                   {fmt1(RELEVO_NORMAL_MIN)} min · 06 h: {fmt1(RELEVO.h06Min)}{" "}
                   min · 18 h: {fmt1(RELEVO.h18Min)} min.
                 </li>
                 <li>
-                  Retorno objetivo = {fmt1(RELEVO_REF_MIN)} − {pct} % × (
+                  Regreso objetivo = {fmt1(RELEVO_REF_MIN)} − {pct} % × (
                   {fmt1(RELEVO_REF_MIN)} − {fmt1(RELEVO_NORMAL_MIN)}).
                 </li>
                 <li>Escenario teórico, sujeto a validación operacional.</li>
@@ -746,23 +906,29 @@ function InterveneStep({ id }: { id: CaseId }) {
             </Disclosure>
           </div>
         )}
-        <div className="grid gap-2">
-          <h4>Pasos</h4>
-          <ol className="plan">
-            {p.steps.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ol>
-        </div>
+
         <Disclosure
-          title={`Ver condiciones para evaluar ${p.slider ? "el piloto" : "la intervención"}`}
+          title={`Ver pasos y condiciones ${p.slider ? "del piloto" : "de la intervención"}`}
         >
-          <ul className="plain">
-            {p.conditions.map((s) => (
-              <li key={s}>{s}</li>
-            ))}
-          </ul>
-          {!p.slider && <Src k={CASE_SRC[id]} />}
+          <div className="grid gap-4">
+            <div className="grid gap-2">
+              <h3>Pasos</h3>
+              <ol className="plan">
+                {p.steps.map((s) => (
+                  <li key={s}>{plainWords(s)}</li>
+                ))}
+              </ol>
+            </div>
+            <div className="grid gap-2">
+              <h3>Condiciones para evaluar</h3>
+              <ul className="plain">
+                {p.conditions.map((s) => (
+                  <li key={s}>{plainWords(s)}</li>
+                ))}
+              </ul>
+            </div>
+            {!p.slider && <Src k={CASE_SRC[id]} />}
+          </div>
         </Disclosure>
         <div className="row">
           <Button variant="outline" type="button" onClick={() => void copy()}>
@@ -778,6 +944,7 @@ function InterveneStep({ id }: { id: CaseId }) {
 
       <form
         className="grid max-w-3xl gap-4 border-t pt-6"
+        aria-labelledby="register-iv"
         onSubmit={(e) => {
           e.preventDefault();
           if (!procedure.trim() || !from || !to) return;
@@ -792,12 +959,17 @@ function InterveneStep({ id }: { id: CaseId }) {
               why: p.objective,
             },
           );
+          onSaved();
         }}
       >
-        <h3>Registrar la intervención</h3>
+        <h2 id="register-iv" className="text-lg">
+          Registra la intervención
+        </h2>
         <Field label="Procedimiento" required htmlFor={procId}>
           <Textarea
             id={procId}
+            rows={2}
+            className="min-h-16"
             value={procedure}
             onChange={(e) => setProcedure(e.target.value)}
             required
@@ -827,15 +999,23 @@ function InterveneStep({ id }: { id: CaseId }) {
         <div className="row">
           <Button type="submit">Registrar intervención</Button>
           {prev && (
-            <span className="small muted">
-              Registrada: {prev.procedure} · {roleById(prev.owner).name} ·{" "}
+            <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+              <CircleCheck
+                aria-hidden="true"
+                className="size-4 shrink-0"
+                style={{ color: "var(--good-text)" }}
+              />
+              Registrada: {roleById(prev.owner).name},{" "}
               {fmtRange(prev.from, prev.to)}
             </span>
           )}
         </div>
       </form>
 
-      <Disclosure title={`Ver acciones de esta decisión (${mine.length})`}>
+      <Disclosure
+        title={`Ver acciones de esta decisión (${mine.length})`}
+        className="-mt-4"
+      >
         <div className="grid gap-3">
           <div className="table-wrap">
             <Table>
@@ -853,9 +1033,9 @@ function InterveneStep({ id }: { id: CaseId }) {
               <TableBody>
                 {mine.map((a) => (
                   <TableRow key={a.id}>
-                    <TableCell>{a.title}</TableCell>
+                    <TableCell>{plainWords(a.title)}</TableCell>
                     <TableCell>{a.ownerLabel}</TableCell>
-                    <TableCell>{indicatorText(a)}</TableCell>
+                    <TableCell>{plainWords(indicatorText(a))}</TableCell>
                     <TableCell>
                       <OptionSelect
                         size="sm"
@@ -884,9 +1064,17 @@ function InterveneStep({ id }: { id: CaseId }) {
   );
 }
 
+/* ---------- Phase 3: Medir (measurement, then learning) ---------- */
+
 const DEMO_HEADING = /^Comprobación retrospectiva con datos históricos\.\s*/;
 
-function MeasureStep({ id }: { id: CaseId }) {
+function MeasurePhase({
+  id,
+  onRestart,
+}: {
+  id: CaseId;
+  onRestart: () => void;
+}) {
   const metric = CASE_METRIC[id];
   const { loops, setStage } = useLoop();
   const intervention = loops[id]?.intervention;
@@ -923,119 +1111,129 @@ function MeasureStep({ id }: { id: CaseId }) {
 
   return (
     <>
-      <StageHead title="Medición">
-        {d.answers.funciono} Línea base actual:{" "}
-        {formatKpi(baseline.overall[d.kpi], catalogue[d.kpi].unit)}
-        {d.kpi === "relevo_return_min" ? ` (${RELEVO_DEFINITION})` : ""}.
-      </StageHead>
-      {!metric ? (
-        <Callout tone="warn">
-          Este indicador requiere telemetría: genere el periodo nuevo con{" "}
-          <code>python -I analysis/verify.py --db --from … --to …</code> y
-          cárguelo en el <a href="#/verificador">verificador</a>.
-        </Callout>
-      ) : (
-        <div className="grid gap-3">
-          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-            <Field label="Inicio de la intervención" htmlFor={cutoffId}>
-              <Input
-                id={cutoffId}
-                type="date"
-                value={cutoff}
-                onChange={(e) => setCutoff(e.target.value)}
-              />
-            </Field>
-            <Button
-              asChild
-              variant={result || saved ? "outline" : "default"}
-              className="cursor-pointer has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
-            >
-              <label>
-                <Upload aria-hidden="true" />
-                Cargar ciclos
-                <input
-                  type="file"
-                  accept=".csv,text/csv"
-                  className="sr-only"
-                  aria-label="Archivo CSV de ciclos"
-                  onChange={(e) => {
-                    void load(e.target.files?.[0]);
-                    e.target.value = "";
-                  }}
+      <section className="grid gap-4">
+        <PhaseHead title="Mide si funcionó">
+          {plainWords(d.answers.funciono)} Línea base actual:{" "}
+          {plainWords(
+            formatKpi(baseline.overall[d.kpi], catalogue[d.kpi].unit),
+          )}
+          {d.kpi === "relevo_return_min"
+            ? ` (${plainWords(RELEVO_DEFINITION)})`
+            : ""}
+          .
+        </PhaseHead>
+        {!metric ? (
+          <Callout tone="warn">
+            Este indicador requiere telemetría: genere el periodo nuevo con{" "}
+            <code>python -I analysis/verify.py --db --from … --to …</code> y
+            cárguelo en el <a href="#/verificador">verificador</a>.
+          </Callout>
+        ) : (
+          <div className="grid gap-3">
+            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+              <Field label="Inicio de la intervención" htmlFor={cutoffId}>
+                <Input
+                  id={cutoffId}
+                  type="date"
+                  value={cutoff}
+                  onChange={(e) => setCutoff(e.target.value)}
                 />
-              </label>
-            </Button>
-            <p className="small muted sm:pb-2">
-              CSV de ciclos · se procesa en este navegador, no se envía a ningún
-              servidor.
-            </p>
-          </div>
-          <Disclosure title="Cómo se compara">
-            <p className="small max-w-[68ch]">
-              Brecha separa el CSV en la fecha de inicio y compara el antes y el
-              después en condiciones comparables: misma franja horaria, rutas,
-              volquetes activos y mezcla de material.
-            </p>
-          </Disclosure>
-          {busy && (
-            <p role="status" className="small">
-              Comparando…
-            </p>
-          )}
-          {error && (
-            <p role="alert" className="small font-medium text-destructive">
-              {error}
-            </p>
-          )}
-          {result && (
-            <div className="grid gap-5">
-              <h3>Resultado con {result.name}</h3>
-              <ComparisonView c={result.c} />
-              <div>
-                <Button
-                  type="button"
-                  onClick={() =>
-                    setStage(
-                      id,
-                      "measurement",
-                      {
-                        comparison: result.c,
-                        source: result.name,
-                        date: TODAY,
-                      },
-                      {
-                        stage: "medicion",
-                        role: intervention?.owner ?? "gerente",
-                        what: `Medición: ${result.c.verdictLabel}`,
-                        why: `${result.name}, corte ${cutoff}`,
-                      },
-                    )
-                  }
-                >
-                  Guardar medición
-                </Button>
+              </Field>
+              <Button
+                asChild
+                variant="outline"
+                className="cursor-pointer has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
+              >
+                <label>
+                  <Upload aria-hidden="true" />
+                  Cargar ciclos
+                  <input
+                    type="file"
+                    accept=".csv,text/csv"
+                    className="sr-only"
+                    aria-label="Archivo CSV de ciclos"
+                    onChange={(e) => {
+                      void load(e.target.files?.[0]);
+                      e.target.value = "";
+                    }}
+                  />
+                </label>
+              </Button>
+              <p className="small muted sm:pb-2">
+                CSV de ciclos · se procesa en este navegador, no se envía a
+                ningún servidor.
+              </p>
+            </div>
+            <Disclosure title="Cómo se compara">
+              <p className="small max-w-[68ch]">
+                Brecha separa el CSV en la fecha de inicio y compara el antes y
+                el después en condiciones comparables: misma franja horaria,
+                rutas, volquetes activos y mezcla de material.
+              </p>
+            </Disclosure>
+            {busy && (
+              <p role="status" className="small">
+                Comparando…
+              </p>
+            )}
+            {error && (
+              <p role="alert" className="small font-medium text-destructive">
+                {error}
+              </p>
+            )}
+            {result && (
+              <div className="grid gap-5">
+                <h3>Resultado con {result.name}</h3>
+                <ComparisonView c={result.c} />
+                <div>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() =>
+                      setStage(
+                        id,
+                        "measurement",
+                        {
+                          comparison: result.c,
+                          source: result.name,
+                          date: TODAY,
+                        },
+                        {
+                          stage: "medicion",
+                          role: intervention?.owner ?? "gerente",
+                          what: `Medición: ${result.c.verdictLabel}`,
+                          why: `${result.name}, corte ${cutoff}`,
+                        },
+                      )
+                    }
+                  >
+                    Guardar medición
+                  </Button>
+                </div>
               </div>
-            </div>
-          )}
-          {saved && !result && (
-            <div className="grid gap-5">
-              <h3>
-                Medición guardada ({saved.source}, {fmtDate(saved.date)})
-              </h3>
-              <ComparisonView c={saved.comparison} />
-            </div>
-          )}
-          {!saved && !result && (
-            <EmptyState title="Periodo nuevo: esperando datos. Carga ciclos para ver el «después»." />
-          )}
-        </div>
-      )}
+            )}
+            {saved && !result && (
+              <div className="grid gap-5">
+                <h3>
+                  Medición guardada ({saved.source}, {fmtDate(saved.date)})
+                </h3>
+                <ComparisonView c={saved.comparison} />
+              </div>
+            )}
+            {!saved && !result && (
+              <EmptyState title="Periodo nuevo: esperando datos. Carga ciclos para ver el «después»." />
+            )}
+          </div>
+        )}
+      </section>
 
       {demoResult && (
         <section className="grid gap-5 border-t pt-6" aria-labelledby="demo">
           <div className="grid gap-3">
             <h3 id="demo">Comprobación retrospectiva con datos históricos</h3>
-            <Callout tone="warn">{demo.note.replace(DEMO_HEADING, "")}</Callout>
+            <Callout tone="warn">
+              {plainWords(demo.note.replace(DEMO_HEADING, ""))}
+            </Callout>
           </div>
           <ComparisonView
             c={demoResult}
@@ -1044,11 +1242,19 @@ function MeasureStep({ id }: { id: CaseId }) {
           />
         </section>
       )}
+
+      <LearnSection id={id} onRestart={onRestart} />
     </>
   );
 }
 
-function LearnStep({ id }: { id: CaseId }) {
+function LearnSection({
+  id,
+  onRestart,
+}: {
+  id: CaseId;
+  onRestart: () => void;
+}) {
   const { loops, setStage, restart } = useLoop();
   const [viewRole] = useRole();
   const prev = loops[id]?.learning;
@@ -1060,91 +1266,106 @@ function LearnStep({ id }: { id: CaseId }) {
   const [role, setRole] = useState<RoleId>(
     prev?.role ?? (viewRole === "todos" ? "gerente" : viewRole),
   );
+  const [error, setError] = useState("");
   const whyId = useId();
   return (
-    <>
-      <StageHead title="Aprendizaje">
-        ¿Qué hacemos con la intervención? Una que no funcionó también se
-        registra: es aprendizaje operacional.
+    <form
+      className="grid max-w-2xl gap-4 border-t pt-6"
+      aria-labelledby="learn"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (why.trim().length < 10) {
+          setError("Escribe un fundamento (al menos 10 caracteres).");
+          return;
+        }
+        setError("");
+        setStage(
+          id,
+          "learning",
+          { verdict, rationale: why.trim(), role, date: TODAY },
+          {
+            stage: "aprendizaje",
+            role,
+            what: LEARNING_LABEL[verdict],
+            why: why.trim(),
+          },
+        );
+      }}
+    >
+      <PhaseHead title="¿Qué haces con la intervención?">
+        Una que no funcionó también se registra: es aprendizaje operacional.
         {m
           ? ` Resultado medido: ${m.comparison.verdictLabel}.`
           : " Aún no hay una medición guardada."}
-      </StageHead>
-      {prev && (
-        <Callout tone="info">
-          Registrado: <strong>{LEARNING_LABEL[prev.verdict]}</strong> (
-          {roleById(prev.role).name}, {fmtDate(prev.date)}). «{prev.rationale}»
-        </Callout>
-      )}
-      <form
-        className="grid max-w-2xl gap-6"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (why.trim().length < 10) return;
-          setStage(
-            id,
-            "learning",
-            { verdict, rationale: why.trim(), role, date: TODAY },
-            {
-              stage: "aprendizaje",
-              role,
-              what: LEARNING_LABEL[verdict],
-              why: why.trim(),
-            },
-          );
-        }}
+      </PhaseHead>
+      <RadioChoices
+        legend="Decisión sobre la intervención"
+        value={verdict}
+        onChange={setVerdict}
+        options={(
+          ["mantener", "modificar", "descartar"] as LearningVerdict[]
+        ).map((v) => ({ value: v, label: LEARNING_LABEL[v] }))}
+      />
+      <Field
+        label="Fundamento"
+        required
+        htmlFor={whyId}
+        error={error}
+        hint={
+          <span className="tabular-nums">
+            {why.trim().length} de 10 caracteres como mínimo
+          </span>
+        }
       >
-        <RadioChoices
-          legend="Decisión sobre la intervención"
-          value={verdict}
-          onChange={setVerdict}
-          options={(
-            ["mantener", "modificar", "descartar"] as LearningVerdict[]
-          ).map((v) => ({ value: v, label: LEARNING_LABEL[v] }))}
-        />
-        <Field
-          label="Fundamento"
+        <Textarea
+          id={whyId}
+          rows={2}
+          className="min-h-16"
+          value={why}
+          onChange={(e) => {
+            setWhy(e.target.value);
+            if (error) setError("");
+          }}
           required
-          htmlFor={whyId}
-          hint={
-            <span className="tabular-nums">
-              {why.trim().length} de 10 caracteres como mínimo
-            </span>
-          }
-        >
-          <Textarea
-            id={whyId}
-            value={why}
-            onChange={(e) => setWhy(e.target.value)}
-            required
-            minLength={10}
-            placeholder="Qué se aprendió y por qué se decide esto"
-          />
-        </Field>
-        <RoleSelect
-          value={role}
-          onChange={setRole}
-          label="Quién lo registra (rol)"
+          aria-invalid={error ? true : undefined}
+          placeholder="Qué se aprendió y por qué se decide esto"
         />
-        <div className="row">
-          <Button type="submit">Registrar aprendizaje</Button>
-          {prev && (
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() =>
-                restart(
-                  id,
-                  role,
-                  `Nueva vuelta después de: ${LEARNING_LABEL[prev.verdict]}`,
-                )
-              }
-            >
-              Volver a Descubrir (nueva vuelta)
-            </Button>
-          )}
-        </div>
-      </form>
-    </>
+      </Field>
+      <RoleSelect
+        value={role}
+        onChange={setRole}
+        label="Quién lo registra (rol)"
+      />
+      <div className="row">
+        <Button type="submit">Cerrar el ciclo</Button>
+        {prev && (
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => {
+              restart(
+                id,
+                role,
+                `Nueva vuelta después de: ${LEARNING_LABEL[prev.verdict]}`,
+              );
+              onRestart();
+            }}
+          >
+            Empezar una nueva vuelta
+          </Button>
+        )}
+        {prev && (
+          <span className="flex items-center gap-1.5 text-sm text-muted-foreground">
+            <CircleCheck
+              aria-hidden="true"
+              className="size-4 shrink-0"
+              style={{ color: "var(--good-text)" }}
+            />
+            Ciclo cerrado: {LEARNING_LABEL[prev.verdict]} (
+            {roleById(prev.role).name}, {fmtDate(prev.date)})
+          </span>
+        )}
+      </div>
+    </form>
   );
 }
