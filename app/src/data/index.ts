@@ -169,7 +169,6 @@ export interface KpiResult {
 
 export const data = appDataJson as unknown as AppData;
 export const baseline = baselineJson as unknown as KpiResult;
-export const catalogue = baseline.catalogue;
 
 export const total = data.impact_total[0] as ImpactRow;
 export const fuel = data.fuel_vs_payload;
@@ -185,6 +184,33 @@ export const RELEVO = {
   normalMin: medianReturn("other") ?? 5.5,
   h06Min: medianReturn("06h") ?? 23.7,
   h18Min: medianReturn("18h") ?? 22.4,
+  /** Cycles behind returnMin: 06 h + 18 h. */
+  n: (data.shift_change_phases.find((p) => p.group === "06h")?.n ?? 0) +
+    (data.shift_change_phases.find((p) => p.group === "18h")?.n ?? 0),
+};
+/** One-line definition shown next to the relevo baseline (22.8 min) wherever it is explained. */
+export const RELEVO_DEFINITION = `mediana combinada del retorno vacío de los ciclos que empiezan a las 06 h y a las 18 h, n = ${RELEVO.n}`;
+
+/* ONE relevo target for the whole app: the protocol formula
+   target = returnMin − pct × (returnMin − normalMin) at the slider's default (25 %).
+   Computed in integer thousandths of a minute so the half-way case rounds up
+   (22.8 − 0.25 × 17.3 = 18.475 → 18.48), with no float tail. */
+export const RELEVO_DEFAULT_PCT = 25;
+export function relevoTargetMin(pct: number): number {
+  const ref = Math.round(RELEVO.returnMin * 1000);
+  const normal = Math.round(RELEVO.normalMin * 1000);
+  const k = Math.round(pct * 100); // whole percent from the slider
+  const thousandths = ref - (k * (ref - normal)) / 100;
+  return Math.round(thousandths / 10) / 100;
+}
+/** Catalogue from the baseline file, with the relevo target replaced by the protocol one
+    (the baseline file still carries the old fixed 10.0 min). */
+export const catalogue: Record<KpiId, KpiDef> = {
+  ...baseline.catalogue,
+  relevo_return_min: {
+    ...baseline.catalogue.relevo_return_min,
+    target: relevoTargetMin(RELEVO_DEFAULT_PCT / 100),
+  },
 };
 export const quality = data.data_quality_cycles;
 
@@ -219,3 +245,27 @@ export const N_TRUCKS = 6;
 
 /** Retrospective demo results (raw shape; typed where it is used). */
 export const demoLoop: unknown = demoJson;
+
+/* Ranking correlations (Spearman, register rank vs scale rank), computed from the
+   published rankings. Not the trip-level register-vs-scale correlation (−0.63). */
+function spearman(rows: { rank_by_real: number; rank_by_register: number }[]) {
+  const n = rows.length;
+  const rerank = (v: number[]) => {
+    const order = v.map((x, i) => [x, i] as const).sort((a, b) => a[0] - b[0]);
+    const r = new Array<number>(n);
+    order.forEach(([, i], k) => (r[i] = k + 1));
+    return r;
+  };
+  const a = rerank(rows.map((r) => r.rank_by_real));
+  const b = rerank(rows.map((r) => r.rank_by_register));
+  const d2 = a.reduce((acc, x, i) => acc + (x - (b[i] ?? 0)) ** 2, 0);
+  return { rho: 1 - (6 * d2) / (n * (n * n - 1)), n };
+}
+export const RANKING_RHO = {
+  loaders: spearman(data.ranking_pala_register_vs_real),
+  /** Without FR01, which only loads ripios. */
+  loadersNoFr01: spearman(
+    data.ranking_pala_register_vs_real.filter((r) => r.pala !== "FR01"),
+  ),
+  origins: spearman(data.ranking_carguio_register_vs_real),
+};

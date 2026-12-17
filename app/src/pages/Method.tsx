@@ -10,12 +10,12 @@ const DISCARDED: {
   {
     h: "La balanza del volquete no responde a la carga",
     verdict: "Descartada",
-    why: "Responde al consumo de combustible del tramo cargado (intervalo agrupado 0,017–0,150 unidades/t; placebo ≈ 0) y a la densidad de cada material. Su calibración absoluta NO está probada.",
+    why: "Responde al consumo de combustible del tramo cargado (intervalo agrupado 0.017–0.150 unidades/t; placebo ≈ 0) y a la densidad de cada material. Su calibración absoluta NO está probada.",
   },
   {
     h: "FR01 carga mejor que las demás palas",
     verdict: "Descartada",
-    why: "FR01 solo carga ripios (511 de 511 viajes), un material más liviano. En ripios el registro anota de más (−7,7 %).",
+    why: "FR01 solo carga ripios (511 de 511 viajes), un material más liviano. En ripios el registro anota de más (−7.7 %).",
   },
   {
     h: "Una sola pala provoca el posible exceso de carga",
@@ -25,7 +25,7 @@ const DISCARDED: {
   {
     h: "Una guardia carga distinto que la otra",
     verdict: "Descartada",
-    why: "62,6 % frente a 64,4 % de viajes sobre 110 %; medianas de ciclo 20,3 frente a 20,1 min.",
+    why: "62.6 % frente a 64.4 % de viajes sobre 110 %; medianas de ciclo 20.3 frente a 20.1 min.",
   },
   {
     h: "Las horas de los ciclos están mal registradas",
@@ -45,7 +45,7 @@ const DISCARDED: {
   {
     h: "Diferencias entre operadores",
     verdict: "No concluyente",
-    why: "En la ruta principal la mediana va de 16,5 a 20,3 min, sin controlar hora ni tráfico. No se publica por persona.",
+    why: "En la ruta principal la mediana va de 16.5 a 20.3 min, sin controlar hora ni tráfico. No se publica por persona.",
   },
   {
     h: "Exceso de velocidad",
@@ -55,7 +55,7 @@ const DISCARDED: {
   {
     h: "El ranking de palas por registro dice quién rinde",
     verdict: "Descartada",
-    why: "Dentro de Tajo Justa el registro varía solo ≈0,6 t entre palas: la inversión la explica el material, no la pala.",
+    why: "Dentro de Tajo Justa el registro varía solo ≈0.6 t entre palas: la inversión la explica el material, no la pala.",
   },
 ];
 
@@ -66,7 +66,7 @@ const LIMITS = [
   "Las unidades de combustible no se conocen (litros o galones): se reportan como unidades del contador.",
   "La separación mineral/desmonte sale del nombre del destino (CHANCADORA y STK = mineral; BOT y DIQ = desmonte).",
   "No sabemos por qué el registro se mueve al revés del peso: puede ser una estimación volumétrica, un conteo de cucharones o una regla de ingreso manual. Mostramos que ocurre, no su mecanismo.",
-  "Los 50 ciclos sin registro (7 272 t medidas) se toman de los hallazgos del análisis; el resto de cifras de higiene se recalculan en el verificador.",
+  "Los 50 ciclos sin registro (7,272 t medidas) se toman de los hallazgos del análisis; el resto de cifras de higiene se recalculan en el verificador.",
 ];
 
 export default function Method() {

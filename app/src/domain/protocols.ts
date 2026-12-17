@@ -1,6 +1,6 @@
 /* "Propuesta de intervención · borrador": a protocol the user can copy and take to
    the people who must approve it. Parameters appear only where real numbers exist. */
-import { RELEVO, baseline, data, dest, quality, shift, total } from "../data";
+import { RELEVO, RELEVO_DEFINITION, baseline, data, relevoTargetMin, dest, quality, shift, total } from "../data";
 import { fmt0, fmt1, fmt2, kt, pct1 } from "../lib/format";
 import type { CaseId } from "./cases";
 import type { RoleId } from "./roles";
@@ -23,20 +23,10 @@ export const RELEVO_CEIL_TRIPS = shift.lost_cycles_month ?? 290;
 export const RELEVO_CEIL_T = shift.lost_real_t_month ?? 68025;
 
 
-/** Target minutes, computed in integer thousandths of a minute so the half-way
-    case rounds up (25 % → 22.8 − 0.25 × 17.3 = 18.475 → 18.48), with no float tail. */
-function targetMin(pct: number): number {
-  const ref = Math.round(RELEVO_REF_MIN * 1000);
-  const normal = Math.round(RELEVO_NORMAL_MIN * 1000);
-  const k = Math.round(pct * 100); // whole percent from the slider
-  const thousandths = ref - (k * (ref - normal)) / 100;
-  return Math.round(thousandths / 10) / 100;
-}
-
 /** Target for a reduction of the excess time, 0–1. */
 export function relevoTarget(pct: number) {
   return {
-    targetMin: targetMin(pct),
+    targetMin: relevoTargetMin(pct),
     trips: RELEVO_CEIL_TRIPS * pct,
     tonnes: RELEVO_CEIL_T * pct,
   };
@@ -126,7 +116,7 @@ export const PROTOCOLS: Record<CaseId, Protocol> = {
   higiene: {
     title: "Reglas de validación en el ingreso de despacho",
     owner: "planificador",
-    ownerLabel: "Planeamiento, con Despacho / TI",
+    ownerLabel: "Planificador, con Despacho / TI",
     objective: "Que ningún viaje se cierre con datos faltantes o imposibles.",
     steps: [
       `No permitir cerrar un viaje sin tonelaje registrado (${fmt0(quality.cycles_without_register_t)} casos en el periodo).`,
@@ -155,7 +145,7 @@ export function protocolText(caseId: CaseId, pct?: number): string {
     lines.push(
       "",
       `Objetivo de reducción del exceso de tiempo: ${fmt0(pct * 100)} %`,
-      `Retorno durante el relevo (06 h y 18 h): ${fmt1(RELEVO_REF_MIN)} min (06 h: ${fmt1(RELEVO.h06Min)} · 18 h: ${fmt1(RELEVO.h18Min)}) · retorno habitual: ${fmt1(RELEVO_NORMAL_MIN)} min`,
+      `Retorno durante el relevo: ${fmt1(RELEVO_REF_MIN)} min (${RELEVO_DEFINITION}) (06 h: ${fmt1(RELEVO.h06Min)} · 18 h: ${fmt1(RELEVO.h18Min)}) · retorno habitual: ${fmt1(RELEVO_NORMAL_MIN)} min`,
       `Retorno objetivo: ${fmt2(t.targetMin)} min`,
       `Oportunidad teórica: ${fmt0(t.trips)} viajes y ${kt(t.tonnes)} por mes`,
     );

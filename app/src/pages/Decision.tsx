@@ -10,7 +10,7 @@ import {
   PriorityBadge,
   Src,
 } from "../components/ui";
-import { RELEVO, baseline, catalogue, demoLoop } from "../data";
+import { RELEVO, RELEVO_DEFINITION, baseline, catalogue, demoLoop } from "../data";
 import {
   STATES,
   indicatorText,
@@ -474,12 +474,10 @@ function InterveneStep({ id }: { id: CaseId }) {
             </label>
             <div className="tiles">
               <div className="tile">
-                <div className="k">
-                  Retorno durante el relevo (06 h y 18 h)
-                </div>
+                <div className="k">Retorno durante el relevo</div>
                 <div className="v">{fmt1(RELEVO_REF_MIN)} min</div>
                 <div className="d">
-                  retorno habitual {fmt1(RELEVO_NORMAL_MIN)} min · 06 h:{" "}
+                  {RELEVO_DEFINITION} · retorno habitual {fmt1(RELEVO_NORMAL_MIN)} min · 06 h:{" "}
                   {fmt1(RELEVO.h06Min)} min · 18 h: {fmt1(RELEVO.h18Min)} min
                 </div>
               </div>
@@ -683,7 +681,8 @@ function MeasureStep({ id }: { id: CaseId }) {
       <h2>Medición</h2>
       <p>
         {d.answers.funciono} Línea base actual:{" "}
-        {formatKpi(baseline.overall[d.kpi], catalogue[d.kpi].unit)}.
+        {formatKpi(baseline.overall[d.kpi], catalogue[d.kpi].unit)}
+        {d.kpi === "relevo_return_min" ? ` (${RELEVO_DEFINITION})` : ""}.
       </p>
       {!metric ? (
         <p className="callout warn">

@@ -1,6 +1,8 @@
 import type { CaseId } from "../domain/cases";
-/* Traceability: every number in the app names the script and the derived file it
-   comes from ("¿De dónde sale?"). Paths are relative to the repository root. */
+/* Traceability: every number in the app names the script that produced it and the
+   published file and key that holds it ("¿De dónde sale?"). Paths are relative to the
+   repository root; the derived CSVs are not published, so the cited file is
+   app/src/data/app-data.json plus its section key. */
 export type SourceKey =
   | "impact"
   | "week"
@@ -21,44 +23,44 @@ export type SourceKey =
 export const SOURCES: Record<SourceKey, { script: string; file: string }> = {
   impact: {
     script: "analysis/01_register_and_impact.py",
-    file: "data/derived/impact_total.csv",
+    file: "app/src/data/app-data.json → impact_total",
   },
   week: {
     script: "analysis/01_register_and_impact.py",
-    file: "data/derived/impact_by_week.csv",
+    file: "app/src/data/app-data.json → impact_by_week",
   },
   dest: {
     script: "analysis/01_register_and_impact.py",
-    file: "data/derived/impact_by_destination_type.csv",
+    file: "app/src/data/app-data.json → impact_by_destination_type",
   },
   origin: {
     script: "analysis/01_register_and_impact.py",
-    file: "data/derived/impact_by_origin.csv",
+    file: "app/src/data/app-data.json → impact_by_origin",
   },
   deciles: {
     script: "analysis/03_shift_change_quality_ranking.py",
-    file: "data/derived/register_vs_real_deciles.csv",
+    file: "app/src/data/app-data.json → register_vs_real_deciles",
   },
   fuel: {
     script: "analysis/02_fuel_time_speed.py",
-    file: "data/derived/fuel_vs_payload.csv",
+    file: "app/src/data/app-data.json → fuel_vs_payload",
   },
   shift: {
     script: "analysis/03_shift_change_quality_ranking.py",
-    file: "data/derived/shift_change_loss.csv · shift_change_phases.csv",
+    file: "app/src/data/app-data.json → shift_change_loss · shift_change_phases",
   },
   cycleHour: {
     script: "analysis/02_fuel_time_speed.py",
-    file: "data/derived/cycle_time_by_hour.csv",
+    file: "app/src/data/app-data.json → cycle_time_by_hour",
   },
   quality: {
     script: "analysis/03_shift_change_quality_ranking.py",
-    file: "data/derived/data_quality_cycles.csv",
+    file: "app/src/data/app-data.json → data_quality_cycles",
   },
   telemetry: {
     script:
       "sql/03_telemetry_quality.sql + analysis/03_shift_change_quality_ranking.py",
-    file: "data/derived/telemetry_quality.csv",
+    file: "app/src/data/app-data.json → telemetry_quality",
   },
   baseline: {
     script: "analysis/verify.py --csv (línea base)",
@@ -72,11 +74,11 @@ export const SOURCES: Record<SourceKey, { script: string; file: string }> = {
   simulator: {
     script:
       "analysis/03_shift_change_quality_ranking.py (techo) + cálculo lineal en la app",
-    file: "data/derived/shift_change_loss.csv",
+    file: "app/src/data/app-data.json → shift_change_loss",
   },
   findings: {
-    script: "sql/01–03_*.sql · analysis/01–03_*.py",
-    file: "analysis/FINDINGS.md · data/derived/*.csv",
+    script: "analysis/build_app_data.py · analysis/01–03_*.py",
+    file: "app/src/data/app-data.json (todas las secciones)",
   },
   catalogue: {
     script: "analysis/verify.py (CATALOGUE)",

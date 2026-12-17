@@ -1,6 +1,8 @@
 import { ChartFrame, HBars, LineChart } from "../components/charts";
 import { Badge, PageHead } from "../components/ui";
-import { RELEVO,
+import {
+  RELEVO,
+  RANKING_RHO,
   baseline,
   data,
   dest,
@@ -13,7 +15,7 @@ import { RELEVO,
 import { extraFuelPct } from "../domain/cases";
 import type { SourceKey } from "../lib/sources";
 import { Src } from "../components/ui";
-import { fmt0, fmt1, kt, pct1, signed } from "../lib/format";
+import { fmt0, fmt1, fmt2, kt, pct1, signed } from "../lib/format";
 
 const DEST_LABEL: Record<string, string> = {
   CHANCADORA_OXI: "Chancadora OXI",
@@ -66,7 +68,7 @@ export default function Comparator() {
     },
     {
       cree: "Un ranking de palas u orígenes hecho con el registro dice quién rinde más.",
-      muestra: "El registro se mueve al revés que la balanza (correlación de rangos −0,63): ese ranking sale invertido.",
+      muestra: `Ese ranking sale invertido: la correlación de rangos registro vs balanza es ${signed(RANKING_RHO.origins.rho, fmt2)} entre orígenes (n = ${RANKING_RHO.origins.n}) y ${signed(RANKING_RHO.loaders.rho, fmt2)} entre palas (n = ${RANKING_RHO.loaders.n}). En palas pesa mucho FR01, que solo carga ripios: sin FR01 baja a ${signed(RANKING_RHO.loadersNoFr01.rho, fmt2)} y deja de ser significativa.`,
       tone: "serious",
       src: ["deciles"],
     },

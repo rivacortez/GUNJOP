@@ -9,13 +9,14 @@ import {
   data,
   dest,
   RELEVO,
+  RELEVO_DEFAULT_PCT,
   quality,
   shift,
   total,
   unregisteredShareOfReal,
   type KpiId,
 } from "../data";
-import { fmt0, fmt1, kt, pct1 } from "../lib/format";
+import { fmt0, fmt1, fmt2, kt, pct1 } from "../lib/format";
 import type { SourceKey } from "../lib/sources";
 import { CASES, extraFuelPct, type CaseId } from "./cases";
 import type { RoleId } from "./roles";
@@ -58,7 +59,7 @@ const usable = ["CA01", "CA03", "CA04", "CA13", "CA23", "CA24"].reduce(
 const ca03 = data.telemetry_quality.find((t) => t.camion === "CA-03");
 const hygiene = baseline.overall.hygiene_issue_cycles ?? 0;
 const target = (k: KpiId) =>
-  `${catalogue[k].direction === "max" ? "≤" : "≥"} ${fmt1(catalogue[k].target)}`;
+  `${catalogue[k].direction === "max" ? "≤" : "≥"} ${k === "relevo_return_min" ? fmt2(catalogue[k].target) : fmt1(catalogue[k].target)}`;
 
 export const DECISIONS: Decision[] = [
   {
@@ -95,7 +96,7 @@ export const DECISIONS: Decision[] = [
       hacer:
         "Aprobar un piloto acotado, con validación de seguridad, y medirlo contra el mismo horario y las mismas rutas.",
       beneficio: `Recuperar parte de ${fmt0(shift.lost_cycles_month)} viajes y ${fmt0(shift.extra_truck_hours_month)} horas-volquete por mes. Es un techo, no una promesa.`,
-      funciono: `El retorno vacío en el relevo baja a ${target("relevo_return_min")} min (misma franja horaria y mismas rutas).`,
+      funciono: `El retorno vacío en el relevo baja a ${target("relevo_return_min")} min, el objetivo de la propuesta con una reducción de ${RELEVO_DEFAULT_PCT} % del exceso (misma franja horaria y mismas rutas).`,
     },
     kpi: "relevo_return_min",
   },
@@ -127,7 +128,7 @@ export const DECISIONS: Decision[] = [
       "Transmisión de CA-03, sensor de caudal y contador de CA-13, cota de CA-13 y CA-23, y un mismo código de volquete en todos los sistemas.",
     answers: {
       saber: `CA-03 estuvo ${fmt0(ca03?.hours_in_gaps_over_5min)} horas sin transmitir y dos volquetes no reportan altitud.`,
-      importa: `Solo ${fmt0(usable)} de ${fmt0(quality.cycles_total)} ciclos (${pct1((100 * usable) / (quality.cycles_total ?? 1))} de los ciclos) sirven para medir combustible. Lo que no se ve no se puede gestionar.`,
+      importa: `Solo ${fmt0(usable)} de ${fmt0(quality.cycles_total)} ciclos (${pct1((100 * usable) / (quality.cycles_total ?? 1))} de los ciclos) tienen telemetría utilizable; el modelo de combustible aplica criterios más estrictos y aprovecha menos. Lo que no se ve no se puede gestionar.`,
       comoSabemos:
         "Contamos los huecos de señal y las lecturas imposibles directamente en la telemetría de cada volquete.",
       hacer:

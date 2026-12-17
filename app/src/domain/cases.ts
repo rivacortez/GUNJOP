@@ -1,6 +1,7 @@
 /* Operational cases. Every number is read from the bundled aggregates (app-data.json /
    kpis_baseline.json); the text only frames them. Copy is in Peruvian Spanish. */
 import {
+  RANKING_RHO,
   RELEVO,
   data,
   dest,
@@ -13,7 +14,7 @@ import {
   unregisteredShareOfReal,
   type KpiId,
 } from "../data";
-import { fmt0, fmt1, kt, pct1, tonnes } from "../lib/format";
+import { fmt0, fmt1, fmt2, kt, pct1, signed, tonnes } from "../lib/format";
 import type { RoleId } from "./roles";
 
 export type CaseId = "registro" | "relevo" | "carga" | "telemetria" | "higiene";
@@ -92,7 +93,7 @@ const tajoRegSpan =
   Math.min(...tajoLoaders.map((r) => r.mean_reg));
 const tajoRealMin = Math.min(...tajoLoaders.map((r) => r.mean_real));
 const tajoRealMax = Math.max(...tajoLoaders.map((r) => r.mean_real));
-const regSd = 2.3; // sd of the register over all trips, from analysis/FINDINGS.md
+const regSd = 2.3; // sd of the register over all trips (trip-level; not a key of app-data.json, so hard-coded)
 const fuelSlope = fuel["fe_slope_fuel_per_t"] ?? 0;
 const fuelCi = fuel["fe_slope_ci95"] ?? 0;
 const fuelBase =
@@ -180,25 +181,25 @@ export const CASES: Case[] = [
       {
         certainty: "alta",
         tier: "Afirmación 1 · directamente observable",
-        source: "analysis/01_register_and_impact.py → data/derived/impact_total.csv, impact_by_week.csv",
+        source: "analysis/01_register_and_impact.py → app/src/data/app-data.json (impact_total, impact_by_week)",
         text: `Existe una discrepancia entre el registro de despacho y la balanza de los volquetes. Ambos valores están en la misma fila de cada viaje; la diferencia se repite todas las semanas, entre ${fmt1(weekMin)} % y ${fmt1(weekMax)} % sobre lo registrado.`,
       },
       {
         certainty: "alta",
         tier: "Afirmación 1 · directamente observable",
-        source: "analysis/03_shift_change_quality_ranking.py → data/derived/register_vs_real_deciles.csv",
+        source: "analysis/03_shift_change_quality_ranking.py → app/src/data/app-data.json (register_vs_real_deciles)",
         text: `El registro se mueve al revés que la balanza: de ${fmt1(decFirst?.mean_register_t)} t a ${fmt1(decLast?.mean_register_t)} t mientras la lectura de la balanza sube. Pasa también dentro de una misma pala y un mismo origen.`,
       },
       {
         certainty: "media",
         tier: "Afirmación 2 · evidencia indirecta",
-        source: "analysis/02_fuel_time_speed.py → data/derived/fuel_vs_payload.csv",
+        source: "analysis/02_fuel_time_speed.py → app/src/data/app-data.json (fuel_vs_payload)",
         text: `La balanza parece representar mejor las variaciones de carga. En la misma ruta y con el mismo volquete, el combustible del tramo cargado sube con la lectura de la balanza (${fmt2s(fuel["fe_slope_fuel_per_t"])} unidades por tonelada; intervalo de 95 % entre ${fmt2s((fuel["fe_slope_fuel_per_t"] ?? 0) - (fuel["fe_slope_ci95"] ?? 0))} y ${fmt2s((fuel["fe_slope_fuel_per_t"] ?? 0) + (fuel["fe_slope_ci95"] ?? 0))}, con errores agrupados por volquete × guardia × fecha). El intervalo excluye el cero por poco: apoya, pero no prueba. En el retorno vacío (prueba de control) el efecto es nulo.`,
       },
       {
         certainty: "media",
         tier: "Afirmación 2 · evidencia indirecta",
-        source: "analysis/01_register_and_impact.py → data/derived/impact_by_origin.csv",
+        source: "analysis/01_register_and_impact.py → app/src/data/app-data.json (impact_by_origin)",
         text: "La lectura de la balanza sigue la densidad del material: el ripio pesa menos; el mineral oxidado y la magnetita, más. Esto muestra que la balanza responde a la densidad; NO muestra que esté calibrada.",
       },
       {
@@ -289,10 +290,18 @@ export const CASES: Case[] = [
     ],
     technical: [
       {
-        label: "Correlación registro ↔ balanza (Spearman, viajes ≥ 150 t)",
-        value: "−0,63",
+        label: "Correlación registro ↔ balanza por viaje (Spearman, viajes ≥ 150 t)",
+        value: "−0.63",
       },
-      { label: "Ajuste lineal", value: "registro ≈ 231,9 − 0,086 × medido" },
+      {
+        label: "Ranking de palas, registro vs balanza (Spearman de rangos)",
+        value: `${signed(RANKING_RHO.loaders.rho, fmt2)} (n = ${RANKING_RHO.loaders.n}; ${signed(RANKING_RHO.loadersNoFr01.rho, fmt2)} sin FR01, no significativa: FR01 solo carga ripios)`,
+      },
+      {
+        label: "Ranking de orígenes, registro vs balanza (Spearman de rangos)",
+        value: `${signed(RANKING_RHO.origins.rho, fmt2)} (n = ${RANKING_RHO.origins.n})`,
+      },
+      { label: "Ajuste lineal", value: "registro ≈ 231.9 − 0.086 × medido" },
       {
         label:
           "Pendiente combustible / tonelada (efectos fijos volquete × origen × destino, controlando distancia)",
@@ -575,7 +584,7 @@ export const CASES: Case[] = [
       label: "sin señal del volquete CA-03",
     },
     what: `El volquete CA-03 estuvo ≈${fmt0(ca03?.hours_in_gaps_over_5min)} horas sin transmitir y ${fmt0(ca03NoTele)} de sus ciclos no tienen telemetría.`,
-    cost: `Solo ${fmt0(usableCycles)} de ${fmt0(quality["cycles_total"])} ciclos (${pct1((100 * usableCycles) / (quality["cycles_total"] ?? 1))}) se pueden analizar con combustible.`,
+    cost: `Solo ${fmt0(usableCycles)} de ${fmt0(quality["cycles_total"])} ciclos (${pct1((100 * usableCycles) / (quality["cycles_total"] ?? 1))}) tienen telemetría utilizable; el modelo de combustible aplica criterios más estrictos y aprovecha menos.`,
     whatHappens: [
       `CA-03 transmite cada ≈46 s (CA-13 lo hace cada ≈3 s) y acumula ${fmt0(ca03?.gaps_over_5min)} cortes de más de 5 minutos.`,
       `CA-13 reporta ${fmt0(ca13?.negative_flow)} lecturas de caudal negativas y ${fmt0(ca13?.counter_decreases)} retrocesos del contador de combustible: el sensor o su configuración falla.`,
@@ -588,7 +597,7 @@ export const CASES: Case[] = [
         note: `${fmt0(ca03NoTele)} ciclos sin telemetría`,
       },
       {
-        label: "Ciclos analizables con combustible",
+        label: "Ciclos con telemetría utilizable",
         value: pct1((100 * usableCycles) / (quality["cycles_total"] ?? 1)),
         note: `${fmt0(usableCycles)} de ${fmt0(quality["cycles_total"])}`,
       },
@@ -637,7 +646,7 @@ export const CASES: Case[] = [
         title:
           "Unificar el código de volquete entre despacho y telemetría (CA01 vs CA-01)",
         owner: "planificador",
-        ownerLabel: "TI / planeamiento",
+        ownerLabel: "Planificador y TI",
         check: "100 % de los ciclos de despacho se cruzan con la telemetría sin conversión manual del código",
       },
     ],
@@ -663,7 +672,7 @@ export const CASES: Case[] = [
     priorityLabel: "Prioridad baja",
     certainty: "alta",
     certaintyNote: "Conteo directo sobre los ciclos.",
-    ownerLabel: "Planeamiento",
+    ownerLabel: "Planificador",
     roles: ["planificador", "despachador"],
     scores: { impact: 2, certainty: 5, actionability: 5 },
     headline: {
@@ -722,7 +731,7 @@ export const CASES: Case[] = [
         id: "higiene-2",
         title: "Crear un catálogo único de frentes y de códigos de volquete",
         owner: "planificador",
-        ownerLabel: "Planificador minero",
+        ownerLabel: "Planificador",
         kpi: "hygiene_issue_cycles",
       },
     ],

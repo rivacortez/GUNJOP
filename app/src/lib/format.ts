@@ -3,6 +3,10 @@ const nf1 = new Intl.NumberFormat("es-PE", {
   minimumFractionDigits: 1,
   maximumFractionDigits: 1,
 });
+const nf12 = new Intl.NumberFormat("es-PE", {
+  minimumFractionDigits: 1,
+  maximumFractionDigits: 2,
+});
 const nf2 = new Intl.NumberFormat("es-PE", {
   minimumFractionDigits: 2,
   maximumFractionDigits: 2,
@@ -35,7 +39,7 @@ export function formatKpi(
     case "r":
       return fmt2(value);
     case "min":
-      return `${fmt1(value)} min`;
+      return `${nf12.format(value)} min`;
     case "h":
       return `${fmt1(value)} h`;
     default:

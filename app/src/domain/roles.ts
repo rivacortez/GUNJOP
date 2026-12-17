@@ -50,8 +50,8 @@ export const ROLES: Role[] = [
   },
   {
     id: "planificador",
-    name: "Planificador minero",
-    short: "Planeamiento",
+    name: "Planificador",
+    short: "Planificador",
     question: "¿Puedo planificar con estos datos?",
   },
   {

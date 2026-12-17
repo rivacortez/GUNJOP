@@ -23,7 +23,7 @@ export const repository: Repository = connection ?? new LocalStorageRepository()
 
 /** Footer/About claim, true for the active mode. */
 export const PROCESSING_NOTE = connection
-  ? "Las decisiones, acciones y resúmenes de verificación se guardan en el servidor de Brecha; los CSV crudos nunca salen de este navegador."
+  ? "Las decisiones, acciones y resúmenes de verificación se guardan en el servidor de Brecha; los CSV crudos nunca salen de este navegador. El estado de la demo es compartido por todos los visitantes."
   : "Procesamiento local, sin backend ni llamadas externas.";
 
 /** Copy for the UI: where user records are kept. */
