@@ -25,6 +25,7 @@ import {
 } from "../components/brecha";
 import { ChartFrame, LineChart } from "../components/charts";
 import { ComparisonView } from "../components/Comparison";
+import { fmtRange } from "../lib/range";
 import {
   DATA_SOURCE,
   baseline,
@@ -81,7 +82,10 @@ function gap(def: KpiDef, v: number | null | undefined): number {
 function bare(v: number | null | undefined, unit: string): string {
   const t = formatKpi(v, unit);
   if (v == null || unit === "r") return t;
-  return t.replace(new RegExp(`\\s*${unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`), "");
+  return t.replace(
+    new RegExp(`\\s*${unit.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")}$`),
+    "",
+  );
 }
 
 const BAR: Record<Tone, string> = {
@@ -106,8 +110,14 @@ function Bullet({
   const w = Math.min(100, (Math.max(value, 0) / scale) * 100);
   const t = (Math.abs(def.target) / scale) * 100;
   return (
-    <div aria-hidden="true" className="relative h-2.5 w-full min-w-24 rounded-full bg-border">
-      <div className={`h-full rounded-full ${BAR[tone]}`} style={{ width: `${w}%` }} />
+    <div
+      aria-hidden="true"
+      className="relative h-2.5 w-full min-w-24 rounded-full bg-border"
+    >
+      <div
+        className={`h-full rounded-full ${BAR[tone]}`}
+        style={{ width: `${w}%` }}
+      />
       <div
         className="absolute -top-0.5 h-3.5 w-0.5 rounded bg-foreground"
         style={{ left: `${t}%` }}
@@ -117,7 +127,11 @@ function Bullet({
 }
 
 async function runInWorker(text: string, name: string): Promise<KpiResult> {
-  const r = await runAsync<Omit<KpiResult, "catalogue">>({ kind: "kpis", text, name });
+  const r = await runAsync<Omit<KpiResult, "catalogue">>({
+    kind: "kpis",
+    text,
+    name,
+  });
   return { ...r, catalogue };
 }
 
@@ -191,13 +205,13 @@ export default function Verifier() {
       <PageHead
         eyebrow="Verificador de impacto"
         title="¿Funcionó lo que hicimos?"
-        lede="Compara cada indicador de la línea base con un periodo nuevo y con su meta. El «después» solo aparece cuando cargas ciclos nuevos: aquí no se inventa ningún resultado."
+        lede="Compara cada indicador con su meta y con un periodo nuevo. El «después» solo aparece cuando cargas ciclos nuevos."
       />
 
-      <Panel aria-labelledby="v-load">
-        <h2 id="v-load">1. Carga el periodo nuevo</h2>
+      <Panel variant="plain" aria-labelledby="v-load">
+        <h2 id="v-load">Carga el periodo nuevo</h2>
         <div
-          className={`no-print flex flex-col gap-3 rounded-xl border-[1.5px] border-dashed p-4 sm:flex-row sm:items-center ${over ? "border-primary bg-accent" : "border-input bg-card"}`}
+          className={`no-print flex flex-col gap-3 rounded-xl border-[1.5px] border-dashed p-4 sm:flex-row sm:items-center ${over ? "border-primary bg-accent" : "border-input"}`}
           onDragOver={(e) => {
             e.preventDefault();
             setOver(true);
@@ -215,15 +229,16 @@ export default function Verifier() {
               Arrastra aquí tu CSV de ciclos o elige el archivo
             </p>
             <p className="small muted">
-              Formatos: .csv · .json (el que genera verify.py)
+              .csv o .json (el que genera verify.py)
             </p>
           </div>
           <Button
             type="button"
+            variant={result ? "outline" : "default"}
             className="min-h-11 w-full sm:w-auto"
             onClick={() => fileRef.current?.click()}
           >
-            Elegir archivo
+            Cargar ciclos
           </Button>
           <input
             ref={fileRef}
@@ -241,10 +256,8 @@ export default function Verifier() {
         <p className="small flex items-start gap-2 text-muted-foreground">
           <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
           <span>
-            <strong className="text-foreground">
-              Tu archivo no sale de este navegador.
-            </strong>{" "}
-            Se calcula aquí mismo; no se envía a ningún servidor.
+            Tu archivo no sale de este navegador: se calcula aquí mismo y no se
+            envía a ningún servidor.
           </span>
         </p>
         {busy && (
@@ -261,7 +274,10 @@ export default function Verifier() {
         )}
         {result && (
           <div className="grid gap-3 rounded-lg bg-muted p-4">
-            <p role="status" className="flex items-center gap-2 text-sm font-semibold">
+            <p
+              role="status"
+              className="flex items-center gap-2 text-sm font-semibold"
+            >
               <FileCheck2 aria-hidden="true" className="size-4 text-primary" />
               Periodo cargado
             </p>
@@ -269,7 +285,7 @@ export default function Verifier() {
               <div>
                 <dt className="small muted">Periodo</dt>
                 <dd className="m-0">
-                  {result.period.from} a {result.period.to}
+                  {fmtRange(result.period.from, result.period.to)}
                 </dd>
               </div>
               <div>
@@ -300,7 +316,11 @@ export default function Verifier() {
                 onClick={() =>
                   download(
                     "brecha-kpis.json",
-                    JSON.stringify({ ...result, catalogue: undefined }, null, 2),
+                    JSON.stringify(
+                      { ...result, catalogue: undefined },
+                      null,
+                      2,
+                    ),
                   )
                 }
               >
@@ -347,21 +367,16 @@ export default function Verifier() {
 
       {DATA_SOURCE.mode !== "bundled" && <ServerVerify />}
 
-      <Panel aria-labelledby="v-table">
-        <h2 id="v-table">2. Indicadores contra su meta</h2>
+      <Panel variant="plain" aria-labelledby="v-table">
+        <h2 id="v-table">Indicadores contra su meta</h2>
         <p className="sub">
-          {baseline.label}. Ordenados del más lejano de su meta al
-          más cercano. La barra muestra el valor y la marca vertical, la meta.
-          ¿Quieres saber si un cambio concreto funcionó (sí, empeoró, no se
-          nota, faltan datos o no se puede comparar)? Usa la etapa «Medición»
-          de cada decisión.
+          {baseline.label}. Del más lejano de su meta al más cercano; la marca
+          vertical es la meta. Para saber si un cambio concreto funcionó, usa la
+          etapa «Medición» de cada decisión.
         </p>
         <Src k={["baseline", "catalogue"]} />
         {!result && (
-          <EmptyState title="Aún no hay periodo nuevo">
-            Carga un CSV o JSON arriba para ver el «después». Brecha no
-            inventa ningún resultado.
-          </EmptyState>
+          <EmptyState title="Aún no hay periodo nuevo: carga ciclos arriba para ver el «después»." />
         )}
         <div className="table-wrap">
           <Table>
@@ -385,7 +400,9 @@ export default function Verifier() {
                   </TableHead>
                 )}
                 <TableHead scope="col" className="hidden sm:table-cell">
-                  {result ? "Estado del periodo nuevo" : "Estado de la línea base"}
+                  {result
+                    ? "Estado del periodo nuevo"
+                    : "Estado de la línea base"}
                 </TableHead>
               </TableRow>
             </TableHeader>
@@ -427,21 +444,21 @@ export default function Verifier() {
                       )}
                       <div className="mt-1 sm:hidden">
                         {j && shown != null ? (
-                        <div className="grid gap-1">
-                          <Bullet def={d} value={shown} tone={j.tone} />
-                          {j.tone === "critical" || j.tone === "good" ? (
-                            j.tone === "good" ? (
-                              <Status tone="good">{j.label}</Status>
+                          <div className="grid gap-1">
+                            <Bullet def={d} value={shown} tone={j.tone} />
+                            {j.tone === "critical" || j.tone === "good" ? (
+                              j.tone === "good" ? (
+                                <Status tone="good">{j.label}</Status>
+                              ) : (
+                                <span className="small muted">{j.label}</span>
+                              )
                             ) : (
-                              <span className="small muted">{j.label}</span>
-                            )
-                          ) : (
-                            <Status tone={j.tone}>{j.label}</Status>
-                          )}
-                        </div>
-                      ) : (
-                        <span className="muted small">—</span>
-                      )}
+                              <Status tone={j.tone}>{j.label}</Status>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="muted small">—</span>
+                        )}
                       </div>
                     </TableCell>
                     <TableCell className="n">
@@ -527,11 +544,6 @@ export default function Verifier() {
             fmt0(chart.nextN[i]),
           ]),
         }}
-        note={
-          result
-            ? undefined
-            : "Periodo nuevo: esperando datos. Carga un CSV o JSON arriba para ver el «después»."
-        }
       >
         <LineChart
           categories={chart.categories}
@@ -597,7 +609,20 @@ function buildSeries(kpi: KpiId, result: KpiResult | null) {
 
 /* ---------- live verification against the read-only API ---------- */
 const SERVER_METRICS = Object.keys(METRICS) as MetricId[];
-const MONTHS = ["ene", "feb", "mar", "abr", "may", "jun", "jul", "ago", "set", "oct", "nov", "dic"];
+const MONTHS = [
+  "ene",
+  "feb",
+  "mar",
+  "abr",
+  "may",
+  "jun",
+  "jul",
+  "ago",
+  "set",
+  "oct",
+  "nov",
+  "dic",
+];
 const day = (iso: string) => {
   const [, m, d] = iso.split("-");
   return `${Number(d)} ${MONTHS[Number(m) - 1] ?? ""}`;
@@ -614,13 +639,17 @@ type Ranges = typeof DEFAULT_RANGES;
 
 function ServerVerify() {
   const snapshot = DATA_SOURCE.mode === "snapshot";
-  const [windows, setWindows] = useState<VerifyWindow[] | null>(snapshot ? null : []);
+  const [windows, setWindows] = useState<VerifyWindow[] | null>(
+    snapshot ? null : [],
+  );
   const [metric, setMetric] = useState<MetricId>("relevo_return_min");
   const [winIdx, setWinIdx] = useState(0);
   const [ranges, setRanges] = useState<Ranges>(DEFAULT_RANGES);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const [out, setOut] = useState<{ c: Comparison; meta: Meta | null } | null>(null);
+  const [out, setOut] = useState<{ c: Comparison; meta: Meta | null } | null>(
+    null,
+  );
 
   useEffect(() => {
     if (!snapshot) return;
@@ -639,9 +668,9 @@ function ServerVerify() {
 
   const metricOptions = useMemo(
     () =>
-      SERVER_METRICS.filter((m) => !snapshot || windows?.some((w) => w.kpi === m)).map(
-        (m) => ({ value: m, label: METRICS[m].label }),
-      ),
+      SERVER_METRICS.filter(
+        (m) => !snapshot || windows?.some((w) => w.kpi === m),
+      ).map((m) => ({ value: m, label: METRICS[m].label })),
     [snapshot, windows],
   );
   const metricValue = metricOptions.some((o) => o.value === metric)
@@ -731,7 +760,12 @@ function ServerVerify() {
                       value: String(i),
                       label: `Base ${range(w.base_start, w.base_end)} · nuevo ${range(w.new_start, w.new_end)}`,
                     }))
-                  : [{ value: "0", label: windows ? "Sin periodos guardados" : "Cargando…" }]
+                  : [
+                      {
+                        value: "0",
+                        label: windows ? "Sin periodos guardados" : "Cargando…",
+                      },
+                    ]
               }
             />
           </div>
@@ -747,6 +781,7 @@ function ServerVerify() {
       <div className="row">
         <Button
           type="button"
+          variant="outline"
           className="min-h-11"
           disabled={busy || !valid}
           onClick={() => void run()}
@@ -755,7 +790,8 @@ function ServerVerify() {
         </Button>
         {!snapshot && !valid && (
           <span className="small muted">
-            Revisa que cada periodo tenga fechas y que «desde» no sea posterior a «hasta».
+            Revisa que cada periodo tenga fechas y que «desde» no sea posterior
+            a «hasta».
           </span>
         )}
       </div>

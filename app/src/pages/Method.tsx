@@ -1,11 +1,5 @@
 import type { ReactNode } from "react";
-import {
-  Status,
-  Callout,
-  Disclosure,
-  PageHead,
-  Sources,
-} from "../components/brecha";
+import { Status, Disclosure, PageHead, Sources } from "../components/brecha";
 import { PERIOD_LABEL, quality } from "../data";
 import { fmt0 } from "../lib/format";
 
@@ -89,7 +83,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="grid gap-4 border-t pt-6">
+    <section aria-labelledby={id} className="grid gap-4 border-t pt-8">
       <h2 id={id}>{title}</h2>
       {intro && <p className="sub max-w-[70ch]">{intro}</p>}
       {children}
@@ -128,11 +122,11 @@ function Step({
 
 export default function Method() {
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-10">
       <PageHead
         eyebrow="Método"
         title="Cómo se verificó y qué se descartó"
-        lede={`Datos de ciclos de acarreo y telemetría de 6 volquetes, ${PERIOD_LABEL}. Acceso de solo lectura; la app solo contiene cifras agregadas, sin nombres de operadores ni filas crudas.`}
+        lede={`Ciclos de acarreo y telemetría de 6 volquetes, ${PERIOD_LABEL}. Solo cifras agregadas, sin operadores ni filas crudas.`}
       />
 
       <Section id="m-how" title="Cómo se verificó">
@@ -244,11 +238,14 @@ export default function Method() {
         title="Hipótesis descartadas"
         intro="Cada hipótesis se contrastó con los datos. Descartada significa que los datos no la sostienen; no concluyente, que no alcanzan para decidir."
       >
-        <ul className="m-0 grid max-w-[70ch] list-none gap-4 p-0">
+        <ul className="m-0 grid max-w-[70ch] list-none gap-3 p-0">
           {DISCARDED.map((d) => (
-            <li key={d.h} className="grid gap-1 border-b pb-4 last:border-b-0">
+            <li
+              key={d.h}
+              className="grid gap-0.5 border-b pb-3 last:border-b-0"
+            >
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
-                <h3 className="m-0 max-w-[50ch]">{d.h}</h3>
+                <h3 className="m-0 max-w-[50ch] text-sm">{d.h}</h3>
                 <Status
                   tone={
                     d.verdict === "Descartada"
@@ -261,27 +258,37 @@ export default function Method() {
                   {d.verdict}
                 </Status>
               </div>
-              <p className="m-0 text-sm text-muted-foreground">{d.why}</p>
+              <Disclosure title="Ver evidencia">
+                <p className="m-0 text-sm text-muted-foreground">{d.why}</p>
+              </Disclosure>
             </li>
           ))}
         </ul>
         <Sources k={["findings"]} />
       </Section>
 
-      <Section id="m-lim" title="Límites y supuestos">
-        <Callout tone="warn" className="max-w-[70ch]">
-          Estas cifras tienen límites que conviene conocer antes de actuar.
-        </Callout>
-        <ul className="plain max-w-[70ch] list-disc">
-          {LIMITS.map((l) => (
-            <li key={l}>{l}</li>
-          ))}
-        </ul>
-        <Sources k={["findings"]} />
+      <Section
+        id="m-lim"
+        title="Límites y supuestos"
+        intro="Estas cifras tienen límites que conviene conocer antes de actuar."
+      >
+        <Disclosure title={`Ver los ${LIMITS.length} límites`}>
+          <ul className="plain max-w-[70ch] list-disc text-sm">
+            {LIMITS.map((l) => (
+              <li key={l}>{l}</li>
+            ))}
+          </ul>
+        </Disclosure>
       </Section>
 
-      <Section id="m-rep" title="Reproducir">
-        <pre className="code max-w-[90ch]">{`# 1. Indicadores desde un CSV de ciclos (mismas columnas que la tabla ciclos)
+      <Section
+        id="m-rep"
+        title="Reproducir"
+        intro="El JSON resultante se carga en el verificador; las credenciales nunca forman parte de los archivos."
+      >
+        <Disclosure title="Ver comandos">
+          <div className="grid gap-3">
+            <pre className="code max-w-[90ch]">{`# 1. Indicadores desde un CSV de ciclos (mismas columnas que la tabla ciclos)
 python -I analysis/verify.py --csv ciclos.csv --label "Periodo nuevo" --out kpis.json
 
 # 2. Desde la base de datos (incluye telemetría), conexión de solo lectura local
@@ -289,11 +296,12 @@ python -I analysis/verify.py --db --from 2026-10-01 --to 2026-10-31 --out kpis.j
 
 # 3. Regenerar los datos agregados de esta app
 cd app && npm run data && npm run build`}</pre>
-        <p className="sub max-w-[70ch]">
-          El JSON resultante se carga en el verificador. Las credenciales nunca
-          forman parte de los archivos: se leen del archivo de contraseñas local
-          de PostgreSQL.
-        </p>
+            <p className="sub m-0 max-w-[70ch]">
+              Las credenciales se leen del archivo de contraseñas local de
+              PostgreSQL.
+            </p>
+          </div>
+        </Disclosure>
       </Section>
     </div>
   );

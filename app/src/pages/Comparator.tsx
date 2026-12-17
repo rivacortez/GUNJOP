@@ -1,8 +1,8 @@
 import { ChartFrame, HBars, LineChart } from "../components/charts";
 import {
   Callout,
+  Disclosure,
   PageHead,
-  Panel,
   Severity,
   Sources,
   Tile,
@@ -152,19 +152,18 @@ export default function Comparator() {
       <PageHead
         eyebrow="Comparador"
         title="Supuestos habituales frente a lo que muestran los datos"
-        lede="Cada porcentaje dice sobre qué base se calcula: «sobre lo registrado» compara contra el registro de despacho; «del tonelaje medido» compara contra lo que pesó la balanza del volquete."
+        lede="Los porcentajes son «sobre lo registrado» por despacho, salvo que se diga «del tonelaje medido» por la balanza."
       />
 
-      <Panel aria-labelledby="ranking">
+      <section aria-labelledby="ranking" className="grid gap-4">
         <div>
           <h2 id="ranking">
             Si premias por toneladas registradas, premias a quien en realidad
             mueve menos
           </h2>
           <p className="sub mt-1 max-w-[68ch]">
-            Ordenamos orígenes y palas de dos maneras: según el registro de
-            despacho y según la balanza del volquete. Cuanto más opuestos salen
-            los dos órdenes, menos sirve el registro para decidir quién rinde
+            Ordenamos orígenes y palas según el registro y según la balanza; si
+            los órdenes se oponen, el registro no sirve para decidir quién rinde
             más.
           </p>
         </div>
@@ -173,43 +172,44 @@ export default function Comparator() {
             tone="critical"
             k={`Orígenes (n = ${RANKING_RHO.origins.n})`}
             v={`ρ = ${signed(RANKING_RHO.origins.rho, fmt2)}`}
-            d="Inversión clara: los orígenes que el registro pone arriba, la balanza los pone abajo."
+            d="Inversión clara: lo que el registro pone arriba, la balanza lo pone abajo."
           />
           <Tile
             tone="warning"
             k={`Palas (n = ${RANKING_RHO.loaders.n})`}
             v={`ρ = ${signed(RANKING_RHO.loaders.rho, fmt2)}`}
-            d={`Inversión débil: depende de FR01. Sin esa pala, ρ = ${signed(RANKING_RHO.loadersNoFr01.rho, fmt2)} y podría ser casualidad.`}
+            d={`Inversión débil: depende de FR01; sin esa pala, ρ = ${signed(RANKING_RHO.loadersNoFr01.rho, fmt2)}.`}
           />
         </div>
         <Callout tone="warn">
-          En palas, FR01 solo carga ripios, donde el registro anota de más. Esa
-          sola pala explica buena parte de la inversión, así que no la uses
-          todavía para premiar o sancionar a operadores. El ranking de orígenes
-          sí aguanta esa objeción.
+          FR01 solo carga ripios, donde el registro anota de más: no uses el
+          ranking de palas todavía para premiar o sancionar operadores. El de
+          orígenes sí aguanta.
         </Callout>
-        <p className="sub">
-          <strong className="font-semibold">ρ</strong>: relación entre ambos
-          rankings; 1 = idénticos, 0 = sin relación, −1 = opuestos.{" "}
-          <strong className="font-semibold">n</strong>: cantidad de orígenes o
-          palas ordenados. «Podría ser casualidad»: con tan pocos elementos, un
-          ρ así también saldría por azar con cierta frecuencia.
-        </p>
-        <Sources k={["deciles"]} />
-      </Panel>
+        <Disclosure title="Cómo leer ρ y n">
+          <p className="sub m-0 max-w-[68ch]">
+            <strong className="font-semibold">ρ</strong>: relación entre ambos
+            rankings; 1 = idénticos, 0 = sin relación, −1 = opuestos.{" "}
+            <strong className="font-semibold">n</strong>: cantidad de orígenes
+            o palas ordenados. «Podría ser casualidad»: con tan pocos
+            elementos, un ρ así también saldría por azar con cierta
+            frecuencia.
+          </p>
+          <Sources k={["deciles"]} />
+        </Disclosure>
+      </section>
 
-      <Panel aria-labelledby="cree">
+      <section aria-labelledby="cree" className="grid gap-4 border-t pt-8">
         <div>
           <h2 id="cree">
             {beliefs.length} supuestos que conviene confirmar con la operación
           </h2>
           <p className="sub mt-1 max-w-[68ch]">
-            Lo que diría un reporte hecho solo con el registro de despacho, y lo
-            que muestran los datos. No sabemos qué conoce ya la operación: cada
-            fila es una novedad pendiente de confirmar.
+            No sabemos qué conoce ya la operación: cada fila es una novedad
+            pendiente de confirmar.
           </p>
         </div>
-        <div className="grid gap-5">
+        <div className="grid gap-6">
           {groups.map((g) => (
             <section key={g.tone} className="grid gap-2">
               <h3 className="m-0 text-sm">
@@ -218,68 +218,78 @@ export default function Comparator() {
                   label={`${SEVERITY[g.tone].label} (${g.items.length})`}
                 />
               </h3>
-              <ul className="m-0 grid list-none gap-2 p-0">
+              <ul className="m-0 grid list-none divide-y rounded-lg border bg-card p-0">
                 {g.items.map((b) => (
                   <li
                     key={b.cree}
-                    className="grid gap-x-6 gap-y-3 rounded-lg border border-l-4 bg-card p-4 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
-                    style={{ borderLeftColor: `var(--${b.tone})` }}
+                    className="grid gap-x-6 gap-y-1 px-4 py-3 md:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]"
                   >
-                    <div>
-                      <div className="eyebrow mb-1">Se suele creer</div>
-                      <p className="m-0 text-sm">{b.cree}</p>
-                    </div>
-                    <div>
-                      <div className="eyebrow mb-1">Los datos muestran</div>
-                      <p className="m-0 text-sm">
-                        <strong className="font-semibold">{b.cifra}</strong>{" "}
-                        {b.muestra}
-                      </p>
-                    </div>
+                    <p className="m-0 text-sm text-muted-foreground">
+                      <span className="sr-only">Se suele creer: </span>
+                      {b.cree}
+                    </p>
+                    <p className="m-0 text-sm font-semibold">
+                      <span className="sr-only">Los datos muestran: </span>
+                      {b.cifra}
+                    </p>
                   </li>
                 ))}
               </ul>
             </section>
           ))}
         </div>
-        <div className="rounded-lg border bg-muted/40 p-3">
-          <h3 className="m-0 mb-1 text-sm font-semibold">
-            Combustible: la balanza responde a la carga
-          </h3>
-          <p className="sub m-0">
-            Por cada tonelada más que marca la balanza, el volquete cargado
-            gasta más combustible; en el retorno vacío no ocurre.
-          </p>
-          <dl className="m-0 mt-2 grid gap-x-6 gap-y-2 text-[13px] sm:grid-cols-2">
-            <div>
-              <dt className="text-muted-foreground">Tramo cargado</dt>
-              <dd className="m-0 tabular-nums">
-                {fmt2s(fuel.fe_slope_fuel_per_t)} ± {fmt2s(fuel.fe_slope_ci95)}{" "}
-                unidades de combustible por t
-              </dd>
+        <Disclosure title="Ver el detalle de cada supuesto">
+          <div className="grid max-w-[75ch] gap-4">
+            <ul className="m-0 grid list-none gap-3 p-0">
+              {beliefs.map((b) => (
+                <li key={b.cree} className="grid gap-0.5 text-sm">
+                  <span className="font-semibold">{b.cree}</span>
+                  <span className="text-muted-foreground">{b.muestra}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="grid gap-2 text-sm">
+              <h3 className="m-0 text-sm font-semibold">
+                Combustible: la balanza responde a la carga
+              </h3>
+              <p className="sub m-0">
+                Por cada tonelada más que marca la balanza, el volquete cargado
+                gasta más combustible; en el retorno vacío no ocurre.
+              </p>
+              <dl className="m-0 grid gap-x-6 gap-y-2 sm:grid-cols-2">
+                <div>
+                  <dt className="text-muted-foreground">Tramo cargado</dt>
+                  <dd className="m-0 tabular-nums">
+                    {fmt2s(fuel.fe_slope_fuel_per_t)} ±{" "}
+                    {fmt2s(fuel.fe_slope_ci95)} unidades de combustible por t
+                  </dd>
+                </div>
+                <div>
+                  <dt className="text-muted-foreground">
+                    Retorno vacío (control)
+                  </dt>
+                  <dd className="m-0 tabular-nums">
+                    {fmt2s(fuel.placebo_slope)} ± {fmt2s(fuel.placebo_ci95)}{" "}
+                    unidades de combustible por t
+                  </dd>
+                </div>
+              </dl>
+              <p className="sub m-0">
+                n = {fmt0(fuel.fe_n)} ciclos. Intervalos de 95 % con errores
+                agrupados por volquete × guardia × fecha (
+                {fmt0(fuel.fe_clusters)} grupos).
+              </p>
             </div>
-            <div>
-              <dt className="text-muted-foreground">Retorno vacío (control)</dt>
-              <dd className="m-0 tabular-nums">
-                {fmt2s(fuel.placebo_slope)} ± {fmt2s(fuel.placebo_ci95)}{" "}
-                unidades de combustible por t
-              </dd>
-            </div>
-          </dl>
-          <p className="sub mt-2 mb-0">
-            n = {fmt0(fuel.fe_n)} ciclos. Intervalos de 95 % con errores
-            agrupados por volquete × guardia × fecha ({fmt0(fuel.fe_clusters)}{" "}
-            grupos).
-          </p>
-        </div>
-        <Sources k={[...new Set<SourceKey>([...allSources, "fuel"])]} />
-      </Panel>
+            <Sources k={[...new Set<SourceKey>([...allSources, "fuel"])]} />
+          </div>
+        </Disclosure>
+      </section>
 
       <ChartFrame
         as="h2"
         title="Todos los destinos muestran más tonelaje en la balanza que en el registro"
         src={["dest"]}
-        sub="Diferencia entre lo que midieron las balanzas y lo que anotó despacho, en % sobre lo registrado. La tabla da las toneladas."
+        sub="Balanzas frente a registro, en % sobre lo registrado; la tabla da las toneladas."
         table={{
           columns: [
             { label: "Destino" },
@@ -316,7 +326,7 @@ export default function Comparator() {
           as="h2"
           title="Los ripios son la excepción: el registro anota de más"
           src={["origin"]}
-          sub="Positivo: la balanza mide más de lo que anota despacho. Negativo: el registro anota de más. % sobre lo registrado."
+          sub="Positivo: la balanza mide más que el registro; negativo: el registro anota de más."
           table={{
             columns: [
               { label: "Origen" },
@@ -350,7 +360,7 @@ export default function Comparator() {
           as="h2"
           title="La brecha se repite cada semana: no es un incidente"
           src={["week"]}
-          sub="Diferencia sobre lo registrado, por semana ISO. Puntos huecos: semanas parciales."
+          sub="Diferencia sobre lo registrado por semana ISO; puntos huecos: semanas parciales."
           legend={[
             { label: "Brecha semanal", color: "var(--series-1)", kind: "line" },
             { label: "Promedio del periodo", kind: "ref" },
@@ -397,7 +407,7 @@ export default function Comparator() {
         as="h2"
         title="El registro casi no se mueve; la balanza sí"
         src={["deciles", "baseline"]}
-        sub="Viajes ordenados por peso medido y agrupados en 10 grupos iguales (deciles; D1 = los más livianos). Toneladas por viaje, mismo eje para ambas líneas."
+        sub="Viajes agrupados en 10 grupos por peso medido (D1 = los más livianos), en toneladas por viaje."
         legend={[
           {
             label: "Medido por la balanza",
@@ -426,9 +436,9 @@ export default function Comparator() {
         }}
         note={
           <>
-            Correlación entre registro y balanza (viajes ≥ 150 t):{" "}
-            {fmt2s(baseline.overall.register_tracks_scale)}; 1 = se mueven
-            juntos, 0 = sin relación.
+            Correlación registro–balanza (viajes ≥ 150 t):{" "}
+            {fmt2s(baseline.overall.register_tracks_scale)} (1 = se mueven
+            juntos, 0 = sin relación).
           </>
         }
       >

@@ -26,7 +26,7 @@ import { caseById } from "../domain/cases";
 import { ROLE_HOME, decisionFor } from "../domain/decisions";
 import { DECISION_LABEL, useLoop, type DecisionVerdict } from "../domain/loop";
 import { ROLES, type RoleId } from "../domain/roles";
-import { formatKpi } from "../lib/format";
+import { fmtDate, formatKpi } from "../lib/format";
 import { CASE_SRC, sourceText } from "../lib/sources";
 
 const ACTION_TONE: Record<ActionState, Tone> = {
@@ -56,13 +56,13 @@ export default function Reports({ role }: { role?: string }) {
       <PageHead
         eyebrow="Reportes por rol"
         title="Una hoja por rol, lista para imprimir"
-        lede="Cada reporte usa los mismos datos y la misma plantilla: lo que importa a ese rol, qué decisión considerar, qué depende de él, cómo sabrá si funcionó y qué sigue siendo incierto. Usa «Imprimir o guardar PDF»."
+        lede="Elige tu rol: verás qué decidir, qué depende de ti y cómo sabrás si funcionó."
       />
-      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 lg:grid-cols-3">
+      <ul className="m-0 grid list-none divide-y rounded-lg border bg-card p-0">
         {ROLES.map((x) => (
           <li
             key={x.id}
-            className="group relative grid min-h-11 content-start gap-1 rounded-lg border border-border bg-card/50 p-4 transition-colors focus-within:border-primary hover:border-input hover:bg-card"
+            className="relative grid gap-0.5 px-4 py-3 focus-within:bg-accent hover:bg-accent/50"
           >
             <h2 className="text-base">
               <a
@@ -73,13 +73,9 @@ export default function Reports({ role }: { role?: string }) {
                 <span className="sr-only">: abrir reporte</span>
               </a>
             </h2>
-            <p className="sub">{ROLE_HOME[x.id].title}</p>
-            <span
-              aria-hidden="true"
-              className="mt-1 text-[13px] font-medium text-primary"
-            >
-              Abrir reporte →
-            </span>
+            <p className="m-0 text-sm text-muted-foreground">
+              {ROLE_HOME[x.id].title}
+            </p>
           </li>
         ))}
       </ul>
@@ -119,12 +115,12 @@ function RoleReport({ id }: { id: RoleId }) {
         </div>
         <h1>{h.title}</h1>
         <p className="small muted">
-          Datos: {PERIOD_LABEL} · emitido el {TODAY} · datos agregados; su
-          publicación está sujeta a autorización del titular de los datos
+          Datos: {PERIOD_LABEL} · emitido el {TODAY}. Datos agregados; su
+          publicación requiere autorización del titular de los datos.
         </p>
       </header>
 
-      <Panel aria-label="Lo que importa">
+      <Panel variant="plain" aria-label="Lo que importa">
         <div className="tiles">
           {h.numbers.map((n) => (
             <Tile key={n.label} k={n.label} v={n.display} />
@@ -153,7 +149,7 @@ function RoleReport({ id }: { id: RoleId }) {
                 <span className="ml-1 whitespace-nowrap">
                   {l ? (
                     <Status tone={VERDICT_TONE[l.verdict]}>
-                      {DECISION_LABEL[l.verdict]} ({l.date})
+                      {DECISION_LABEL[l.verdict]} · {fmtDate(l.date)}
                     </Status>
                   ) : (
                     <Status tone="neutral">Pendiente</Status>
@@ -195,32 +191,22 @@ function RoleReport({ id }: { id: RoleId }) {
       <Panel variant="plain" aria-labelledby="r-do">
         <h2 id="r-do">Lo que depende de ti</h2>
         {mine.length ? (
-          <Table className="min-w-[560px] print:min-w-0">
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Acción</TableHead>
-                <TableHead scope="col">Indicador</TableHead>
-                <TableHead scope="col">Estado</TableHead>
-                <TableHead scope="col" className="whitespace-nowrap">
-                  Fecha límite
-                </TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {mine.map((a) => (
-                <TableRow key={a.id}>
-                  <TableCell>{a.title}</TableCell>
-                  <TableCell>{indicatorText(a)}</TableCell>
-                  <TableCell>
-                    <Status tone={ACTION_TONE[a.state]}>
-                      {stateLabel(a.state)}
-                    </Status>
-                  </TableCell>
-                  <TableCell>{a.due || "sin fecha"}</TableCell>
-                </TableRow>
-              ))}
-            </TableBody>
-          </Table>
+          <ul className="m-0 grid list-none divide-y rounded-lg border bg-card p-0">
+            {mine.map((a) => (
+              <li key={a.id} className="grid gap-1 px-4 py-3">
+                <span className="font-medium">{a.title}</span>
+                <span className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted-foreground">
+                  <Status tone={ACTION_TONE[a.state]}>
+                    {stateLabel(a.state)}
+                  </Status>
+                  <span className="whitespace-nowrap">
+                    {a.due ? fmtDate(a.due) : "Sin fecha"}
+                  </span>
+                  <span>Indicador: {indicatorText(a)}</span>
+                </span>
+              </li>
+            ))}
+          </ul>
         ) : (
           <p className="small muted">
             No tienes acciones asignadas; participas como apoyo de las

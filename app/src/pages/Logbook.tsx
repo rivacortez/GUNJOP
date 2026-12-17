@@ -1,21 +1,6 @@
 import { useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
-import {
-  Table,
-  TableBody,
-  TableCaption,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
-import {
-  EmptyState,
-  Panel,
-  Callout,
-  ConfirmButton,
-  PageHead,
-} from "../components/brecha";
+import { EmptyState, ConfirmButton, PageHead } from "../components/brecha";
 import { STORAGE_NOTE } from "../repo";
 import { caseById } from "../domain/cases";
 import { decisionFor } from "../domain/decisions";
@@ -27,6 +12,7 @@ import {
   useLoop,
 } from "../domain/loop";
 import { roleById } from "../domain/roles";
+import { fmtDate } from "../lib/format";
 import { download } from "../lib/store";
 
 const WHEN = new Intl.DateTimeFormat("es-PE", {
@@ -38,14 +24,7 @@ function formatWhen(iso: string): string {
   return Number.isNaN(d.getTime()) ? iso : WHEN.format(d);
 }
 
-const DAY = new Intl.DateTimeFormat("es-PE", {
-  dateStyle: "medium",
-  timeZone: "UTC",
-});
-function formatDay(iso: string): string {
-  const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : DAY.format(d);
-}
+const formatDay = (iso: string): string => fmtDate(iso);
 
 // Read once at load: render must stay pure.
 const TODAY = new Date().toISOString().slice(0, 10);
@@ -66,162 +45,130 @@ export default function Logbook() {
     if (fileRef.current) fileRef.current.value = "";
   };
   return (
-    <>
+    <div className="stack gap-8">
       <PageHead
         eyebrow="Bitácora de decisiones"
         title="Quién decidió qué, por qué y cuándo"
-        lede="Cada decisión, intervención, medición y aprendizaje queda registrado. La bitácora es la memoria operacional: también guarda lo que no funcionó."
+        lede="La memoria operacional: cada decisión, intervención, medición y aprendizaje, también lo que no funcionó."
       />
-      <Callout tone="info">
-        <strong>Almacenamiento.</strong> {STORAGE_NOTE} Exporta el archivo JSON
-        para compartir o respaldar la bitácora; impórtalo en otro equipo para
-        continuar.
-      </Callout>
-      <div className="row no-print">
-        <Button
-          type="button"
-          onClick={() =>
-            download(`brecha-bitacora-${TODAY}.json`, exportLoop())
-          }
-        >
-          Exportar JSON
-        </Button>
-        <Button
-          variant="outline"
-          type="button"
-          onClick={() => fileRef.current?.click()}
-        >
-          Importar JSON
-        </Button>
-        <input
-          ref={fileRef}
-          type="file"
-          accept="application/json,.json"
-          hidden
-          onChange={(e) => void onImport(e.target.files?.[0])}
-        />
-        <ConfirmButton
-          label="Vaciar"
-          title="¿Vaciar la bitácora?"
-          description="Se borran todos los registros y el estado de las decisiones en este navegador. No se puede deshacer."
-          confirmLabel="Vaciar bitácora"
-          onConfirm={() => {
-            clear();
-            setMsg("Bitácora vaciada.");
-          }}
-        />
-        {msg && (
-          <span role="status" className="small">
-            {msg}
-          </span>
-        )}
-      </div>
 
-      <Panel variant="plain" aria-labelledby="state">
+      <section aria-labelledby="state" className="grid gap-3">
         <h2 id="state">Estado de cada decisión</h2>
-        <div className="table-wrap">
-          <Table>
-            <TableCaption className="sr-only">
-              Estado de cada decisión: decisión tomada, intervención, medición y
-              aprendizaje
-            </TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Decisión</TableHead>
-                <TableHead scope="col">Decisión tomada</TableHead>
-                <TableHead scope="col">Intervención</TableHead>
-                <TableHead scope="col">Medición</TableHead>
-                <TableHead scope="col">Aprendizaje</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {(
-                [
-                  "registro",
-                  "relevo",
-                  "carga",
-                  "telemetria",
-                  "higiene",
-                ] as const
-              ).map((id) => {
-                const l = loops[id];
-                return (
-                  <TableRow key={id}>
-                    <TableCell>
-                      <a href={`#/decision/${id}`}>
-                        {decisionFor(id).question}
-                      </a>
-                    </TableCell>
-                    <TableCell>
-                      {l?.decision
-                        ? `${DECISION_LABEL[l.decision.verdict]} (${formatDay(l.decision.date)})`
-                        : "pendiente"}
-                    </TableCell>
-                    <TableCell>
-                      {l?.intervention
-                        ? `${l.intervention.from} a ${l.intervention.to}`
-                        : "—"}
-                    </TableCell>
-                    <TableCell>
-                      {l?.measurement
-                        ? l.measurement.comparison.verdictLabel
-                        : "esperando datos"}
-                    </TableCell>
-                    <TableCell>
-                      {l?.learning ? l.learning.verdict : "—"}
-                    </TableCell>
-                  </TableRow>
-                );
-              })}
-            </TableBody>
-          </Table>
-        </div>
-      </Panel>
+        <ul className="m-0 grid list-none divide-y rounded-lg border bg-card p-0">
+          {(
+            ["registro", "relevo", "carga", "telemetria", "higiene"] as const
+          ).map((id) => {
+            const l = loops[id];
+            const extra = [
+              l?.intervention
+                ? `Intervención: ${l.intervention.from} a ${l.intervention.to}`
+                : "",
+              l?.measurement
+                ? `Medición: ${l.measurement.comparison.verdictLabel}`
+                : "",
+              l?.learning ? `Aprendizaje: ${l.learning.verdict}` : "",
+            ].filter(Boolean);
+            return (
+              <li
+                key={id}
+                className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6"
+              >
+                <a href={`#/decision/${id}`} className="font-medium">
+                  {decisionFor(id).question}
+                </a>
+                <span className="text-sm sm:text-right">
+                  {l?.decision
+                    ? `${DECISION_LABEL[l.decision.verdict]} · ${formatDay(l.decision.date)}`
+                    : "Pendiente"}
+                </span>
+                {extra.length > 0 && (
+                  <span className="text-sm text-muted-foreground sm:col-span-2">
+                    {extra.join(" · ")}
+                  </span>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      </section>
 
-      <Panel variant="plain" aria-labelledby="all">
+      <section aria-labelledby="all" className="grid gap-3">
         <h2 id="all">Registros</h2>
         {log.length ? (
-          <div className="table-wrap">
-            <Table>
-              <TableCaption className="sr-only">
-                Registros de la bitácora, del más reciente al más antiguo
-              </TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">Cuándo</TableHead>
-                  <TableHead scope="col">Quién</TableHead>
-                  <TableHead scope="col">Caso</TableHead>
-                  <TableHead scope="col">Etapa</TableHead>
-                  <TableHead scope="col">Qué</TableHead>
-                  <TableHead scope="col">Por qué</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {[...log].reverse().map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell className="whitespace-nowrap tabular-nums">
-                      <time dateTime={e.when}>{formatWhen(e.when)}</time>
-                    </TableCell>
-                    <TableCell>{roleById(e.role).name}</TableCell>
-                    <TableCell>{caseById(e.caseId)?.number}</TableCell>
-                    <TableCell>
-                      {STAGES.find((s) => s.id === e.stage)?.label}
-                    </TableCell>
-                    <TableCell>{e.what}</TableCell>
-                    <TableCell>{e.why}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
+          <ul className="m-0 grid list-none divide-y rounded-lg border bg-card p-0">
+            {[...log].reverse().map((e) => (
+              <li key={e.id} className="grid gap-1 px-4 py-3">
+                <p className="m-0 flex flex-wrap gap-x-2 text-sm text-muted-foreground">
+                  <time dateTime={e.when} className="whitespace-nowrap">
+                    {formatWhen(e.when)}
+                  </time>
+                  <span aria-hidden="true">·</span>
+                  <span>{roleById(e.role).name}</span>
+                  <span aria-hidden="true">·</span>
+                  <span className="whitespace-nowrap">
+                    Caso {caseById(e.caseId)?.number}
+                  </span>
+                  <span aria-hidden="true">·</span>
+                  <span>{STAGES.find((s) => s.id === e.stage)?.label}</span>
+                </p>
+                <p className="m-0 font-medium">{e.what}</p>
+                <p className="m-0 text-sm text-muted-foreground">{e.why}</p>
+              </li>
+            ))}
+          </ul>
         ) : (
           <EmptyState title="Aún no hay registros">
-            Cada decisión, intervención, medición y aprendizaje que registres
-            aparecerá aquí. Empieza registrando una decisión desde cualquier
-            caso.
+            Registra una decisión desde cualquier caso y aparecerá aquí.
           </EmptyState>
         )}
-      </Panel>
-    </>
+      </section>
+
+      <section aria-label="Archivo" className="no-print grid gap-2">
+        <div className="row">
+          <Button
+            type="button"
+            onClick={() =>
+              download(`brecha-bitacora-${TODAY}.json`, exportLoop())
+            }
+          >
+            Exportar bitácora
+          </Button>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => fileRef.current?.click()}
+          >
+            Importar bitácora
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => void onImport(e.target.files?.[0])}
+          />
+          <ConfirmButton
+            label="Vaciar"
+            title="¿Vaciar la bitácora?"
+            description="Se borran todos los registros y el estado de las decisiones en este navegador. No se puede deshacer."
+            confirmLabel="Vaciar bitácora"
+            variant="ghost"
+            onConfirm={() => {
+              clear();
+              setMsg("Bitácora vaciada.");
+            }}
+          />
+        </div>
+        <p className="m-0 text-sm text-muted-foreground">
+          {STORAGE_NOTE} Exporta el JSON para respaldarla o llevarla a otro
+          equipo.
+        </p>
+        {msg && (
+          <p role="status" className="m-0 text-sm">
+            {msg}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }

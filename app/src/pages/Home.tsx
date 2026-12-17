@@ -23,8 +23,6 @@ import {
 } from "../domain/decisions";
 import {
   DECISION_LABEL,
-  STAGES,
-  currentStage,
   useLoop,
   type LoopState,
 } from "../domain/loop";
@@ -115,7 +113,7 @@ function AllHome() {
       <PageHead
         eyebrow="Decisiones pendientes"
         title={`Tu operación tiene ${pending.length} ${pending.length === 1 ? "situación que requiere" : "situaciones que requieren"} una decisión`}
-        lede="Cada situación trae una pregunta, una decisión recomendada y la evidencia para tomarla. Elige tu rol arriba, en «Ver como», para ver solo lo que te toca."
+        lede="Cada situación trae una decisión recomendada y su evidencia. Elige tu rol en «Ver como» (menú lateral) para ver solo lo que te toca."
       />
       <section aria-label="Cifras clave" className="grid gap-3">
         <HeroStrip
@@ -139,6 +137,19 @@ function AllHome() {
       </section>
       <Decisions ids={ordered} loops={loops} ranked level={2} leadPrimary />
     </div>
+  );
+}
+
+/** Keep identifiers such as CA-03 from breaking across lines. */
+function nowrapIds(text: string): React.ReactNode {
+  return text.split(/\b([A-Z]{2}-\d+)\b/).map((part, i) =>
+    i % 2 === 1 ? (
+      <span key={i} className="whitespace-nowrap">
+        {part}
+      </span>
+    ) : (
+      part
+    ),
   );
 }
 
@@ -212,11 +223,10 @@ function LeadDecision({
 }) {
   const c = caseById(caseId)!;
   const d = decisionFor(caseId);
-  const stage = STAGES.find((s) => s.id === currentStage(loop));
   const st = stateOf(loop);
   const cta = loop?.decision ? "Continuar" : "Tomar la decisión";
   return (
-    <article className="relative grid gap-x-8 gap-y-4 overflow-hidden rounded-xl border bg-card py-5 pr-5 pl-7 md:grid-cols-[minmax(0,1fr)_auto]">
+    <article className="relative grid gap-x-8 gap-y-4 overflow-hidden rounded-xl border bg-card py-5 pr-5 pl-7 ">
       <span
         aria-hidden="true"
         className={cn("absolute inset-y-0 left-0 w-1.5", RAIL[c.priority])}
@@ -232,37 +242,25 @@ function LeadDecision({
           <Certainty level={CERTAINTY_LEVEL[c.certainty]} />
           <Status tone={st.tone}>{st.text}</Status>
         </div>
-        <H className="max-w-[40ch] text-xl">
+        <H className="max-w-[56ch] text-xl">
           <a
             href={`#/decision/${caseId}`}
             className="text-foreground no-underline hover:underline"
           >
-            {d.question}
+            {nowrapIds(d.question)}
           </a>
         </H>
-        <p className="max-w-[68ch]">
-          <strong>Decisión recomendada:</strong> {d.recommendation}.
-        </p>
-        <p className="max-w-[68ch] text-sm text-muted-foreground">
-          {d.answers.saber}
+        <p className="max-w-[72ch]">
+          <strong>Decisión recomendada:</strong> {nowrapIds(d.recommendation)}.
         </p>
       </div>
-      <div className="tnum md:max-w-[240px] md:text-right">
-        <div className="hero-number">{c.headline.value}</div>
-        <div className="mt-1 text-sm text-muted-foreground">
-          {c.headline.label}
-        </div>
-      </div>
-      <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+      <div className="flex flex-wrap items-center gap-3">
         <Button asChild variant={primary ? "default" : "outline"}>
           <a href={`#/decision/${caseId}`} aria-label={`${cta}: ${d.question}`}>
             {cta}
             <ArrowRight aria-hidden="true" />
           </a>
         </Button>
-        <span className="text-sm text-muted-foreground">
-          Etapa: {stage?.label}
-        </span>
       </div>
     </article>
   );
@@ -283,7 +281,7 @@ function DecisionRow({
   const d = decisionFor(caseId);
   const st = stateOf(loop);
   return (
-    <li className="relative grid gap-x-6 gap-y-2 py-4 pr-4 pl-6 md:grid-cols-[2rem_minmax(0,1fr)_200px_170px_auto] md:items-center">
+    <li className="relative grid gap-x-6 gap-y-2 py-4 pr-4 pl-6 md:grid-cols-[2rem_minmax(0,1fr)_minmax(0,300px)_150px_2.75rem] md:items-center">
       <span
         aria-hidden="true"
         className={cn(
@@ -300,26 +298,32 @@ function DecisionRow({
             href={`#/decision/${caseId}`}
             className="text-foreground no-underline hover:underline"
           >
-            {d.question}
+            {nowrapIds(d.question)}
           </a>
         </H>
         <p className="mt-0.5 max-w-[60ch] text-sm text-muted-foreground">
-          {d.recommendation}.
+          {nowrapIds(d.recommendation)}.
         </p>
       </div>
       <div className="tnum md:text-right">
-        <div className="text-lg font-semibold">{c.headline.value}</div>
+        <div className="text-lg font-semibold whitespace-nowrap">
+          {c.headline.value}
+        </div>
         <div className="text-xs text-muted-foreground">
-          {c.headline.label}
+          {nowrapIds(c.headline.label)}
         </div>
       </div>
       <div className="grid gap-1">
         <Severity level={SEVERITY[c.priority]} label={c.priorityLabel} />
         <Status tone={st.tone}>{st.text}</Status>
       </div>
-      <Button asChild variant="outline" size="sm">
+      <Button
+        asChild
+        variant="ghost"
+        size="icon"
+        className="hidden justify-self-end md:inline-flex"
+      >
         <a href={`#/decision/${caseId}`} aria-label={`Abrir: ${d.question}`}>
-          Abrir
           <ArrowRight aria-hidden="true" />
         </a>
       </Button>

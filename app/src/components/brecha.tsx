@@ -200,7 +200,7 @@ export function Sources({ k, label = "Fuentes" }: { k: SourceKey[]; label?: stri
   );
 }
 
-/** Empty state: what this is, why it is empty, one next step. */
+/** Empty state: one line saying what is missing; optional detail and the one action that fixes it. */
 export function EmptyState({
   title,
   children,
@@ -211,8 +211,10 @@ export function EmptyState({
   action?: ReactNode;
 }) {
   return (
-    <div className="grid justify-items-start gap-2 rounded-lg border border-dashed border-input p-5">
-      <p className="font-semibold">{title}</p>
+    <div className="grid justify-items-start gap-1.5 rounded-lg border border-dashed border-input px-4 py-3">
+      <p className={cn("text-sm", children ? "font-semibold" : "text-muted-foreground")}>
+        {title}
+      </p>
       {children && <p className="max-w-[60ch] text-sm text-muted-foreground">{children}</p>}
       {action}
     </div>

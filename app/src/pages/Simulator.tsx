@@ -1,8 +1,6 @@
 /* Counterfactual for the shift change: with vs without intervention, linear only.
    No prediction model: monthly ceiling × recovered share × months. */
 import {
-  Panel,
-  Callout,
   Disclosure,
   PageHead,
   Segmented,
@@ -44,89 +42,87 @@ export default function Simulator() {
       <PageHead
         eyebrow="Simulador del relevo"
         title="¿Qué cambia si recuperamos parte del tiempo del relevo?"
-        lede={`Mueve el control para ver cuánto tonelaje se ganaría si se recupera una parte del tiempo que hoy se pierde en el relevo. El techo mensual sale del periodo observado (${PERIOD_DAYS} días): ${fmt0(CEIL_TRIPS)} viajes y ${kt(CEIL_T)}.`}
+        lede="Mueve el control y mira cuánto tonelaje se ganaría como máximo."
       />
 
-      <Panel aria-labelledby="sim-in" className="gap-4">
-        <h2 id="sim-in">Tu escenario</h2>
-        <div className="field">
-          <label htmlFor="sim-share">
-            Porcentaje del exceso del relevo que se recupera
-          </label>
-          <div className="flex items-center gap-4">
-            <Slider
-              id="sim-share"
-              min={0}
-              max={100}
-              step={5}
-              value={[share]}
-              onValueChange={([v]) => setShare(v ?? 0)}
-              aria-label="Porcentaje del exceso del relevo que se recupera"
-              aria-valuetext={`${share} %`}
-            />
-            <output
-              htmlFor="sim-share"
-              className="big-out tabular-nums text-foreground"
-            >
-              {share} %
-            </output>
+      <div className="grid gap-8 lg:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] lg:items-start lg:gap-12">
+        <section aria-labelledby="sim-in" className="grid content-start gap-6">
+          <h2 id="sim-in" className="sr-only">
+            Tu escenario
+          </h2>
+          <div className="field">
+            <label htmlFor="sim-share">Exceso del relevo que se recupera</label>
+            <div className="flex items-center gap-4">
+              <Slider
+                id="sim-share"
+                min={0}
+                max={100}
+                step={5}
+                value={[share]}
+                onValueChange={([v]) => setShare(v ?? 0)}
+                aria-label="Porcentaje del exceso del relevo que se recupera"
+                aria-valuetext={`${share} %`}
+              />
+              <output
+                htmlFor="sim-share"
+                className="big-out tabular-nums text-foreground"
+              >
+                {share} %
+              </output>
+            </div>
+            <p className="text-sm font-normal">
+              0 % no cambia nada; 100 % elimina el exceso del relevo.
+            </p>
           </div>
-          <p className="max-w-[68ch] text-sm font-normal">
-            0 % es no cambiar nada; 100 % es eliminar por completo el exceso
-            de tiempo en el relevo. El resultado es un techo, no una promesa:
-            es lo máximo que se ganaría si todo lo demás se mantiene igual.
+          <div className="field">
+            <span id="hz">Horizonte</span>
+            <Segmented
+              ariaLabelledby="hz"
+              value={String(months)}
+              onChange={(v) =>
+                setMonths(Number(v) as (typeof HORIZONS)[number])
+              }
+              options={HORIZONS.map((h) => ({
+                value: String(h),
+                label: `${h} ${h === 1 ? "mes" : "meses"}`,
+              }))}
+            />
+          </div>
+        </section>
+
+        <p className="sr-only" role="status" aria-live="polite">
+          {announce}
+        </p>
+
+        <section aria-labelledby="sim-out" className="grid gap-4">
+          <h2 id="sim-out" className="sr-only">
+            Resultado en {horizonLabel}
+          </h2>
+          <p className="text-sm text-muted-foreground">
+            Recuperando {share} % del exceso, se ganarían como máximo en{" "}
+            {horizonLabel}:
           </p>
-        </div>
-        <div className="field">
-          <span id="hz">Horizonte</span>
-          <Segmented
-            ariaLabelledby="hz"
-            value={String(months)}
-            onChange={(v) => setMonths(Number(v) as (typeof HORIZONS)[number])}
-            options={HORIZONS.map((h) => ({
-              value: String(h),
-              label: `${h} ${h === 1 ? "mes" : "meses"}`,
-            }))}
-          />
-        </div>
-      </Panel>
-
-      <p className="sr-only" role="status" aria-live="polite">
-        {announce}
-      </p>
-
-      <section aria-labelledby="sim-out" className="grid gap-3">
-        <h2 id="sim-out">Resultado: techo en {horizonLabel}</h2>
-        <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-          <span className="hero-number tabular-nums">
+          <div className="hero-number tabular-nums">
             {kt(withT).replace(/\s?kt$/, "")}
             <span className="ml-1.5 text-[0.55em] font-medium text-muted-foreground">
               kt
             </span>
-          </span>
-          <span className="text-sm text-muted-foreground tabular-nums">
-            tonelaje adicional ({fmt0(withT)} t)
-          </span>
-        </div>
-        <div className="tiles">
-          <Tile
-            k="Viajes adicionales"
-            v={fmt0(withTrips)}
-            src={["simulator"]}
-          />
-          <Tile
-            k="Oportunidad que sigue sin recuperarse"
-            v={kt(lostWith)}
-            d={`Sin intervención serían ${kt(lostWithout)} en el horizonte.`}
-            src={["simulator"]}
-          />
-        </div>
-      </section>
+          </div>
+          <div className="tiles">
+            <Tile k="Viajes adicionales" v={fmt0(withTrips)} />
+            <Tile
+              k="Sigue sin recuperarse"
+              v={kt(lostWith)}
+              d={`Sin intervención: ${kt(lostWithout)}.`}
+            />
+          </div>
+        </section>
+      </div>
 
       <ChartFrame
         as="h2"
         title="Tonelaje adicional acumulado"
-        sub="Escenario lineal: el mismo porcentaje de recuperación cada mes. La línea de referencia es «sin intervención»: cero tonelaje adicional."
+        sub="Mismo porcentaje de recuperación cada mes; la referencia es «sin intervención» (cero)."
         legend={[
           { label: "Con intervención", color: "var(--series-1)", kind: "line" },
           { label: "Sin intervención (0 kt)", kind: "ref" },
@@ -159,17 +155,17 @@ export default function Simulator() {
       </ChartFrame>
 
       <Disclosure title="Supuestos y límites">
-        <div className="grid gap-3">
-          <Callout tone="warn">
-            Extrapolación lineal bajo condiciones constantes. No es una
-            predicción. La recuperación efectiva depende de la seguridad, la
-            disponibilidad de equipos, la capacidad de planta y otras
-            restricciones.
-          </Callout>
-          <p className="max-w-[68ch] text-sm text-muted-foreground">
-            Cuenta: techo mensual × porcentaje recuperado × meses. Sin
-            intervención, la oportunidad no se recupera y el tonelaje adicional
-            es cero.
+        <div className="grid max-w-[68ch] gap-2 text-sm text-muted-foreground">
+          <p className="m-0">
+            Es una extrapolación lineal bajo condiciones constantes, no una
+            predicción: es lo máximo que se ganaría si todo lo demás se
+            mantiene igual. La recuperación real depende de la seguridad, la
+            disponibilidad de equipos y la capacidad de planta.
+          </p>
+          <p className="m-0">
+            Cuenta: techo mensual ({fmt0(CEIL_TRIPS)} viajes y {kt(CEIL_T)},
+            del periodo observado de {PERIOD_DAYS} días) × porcentaje
+            recuperado × meses.
           </p>
         </div>
       </Disclosure>

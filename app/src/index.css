@@ -455,6 +455,9 @@ main#main:focus-visible {
   .no-print {
     display: none !important;
   }
+  .shell {
+    display: block !important;
+  }
   main {
     padding: 0;
     max-width: none;

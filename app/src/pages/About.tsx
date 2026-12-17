@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Callout, PageHead } from "../components/brecha";
+import { Disclosure, PageHead } from "../components/brecha";
 import {
   Table,
   TableBody,
@@ -70,7 +70,7 @@ function Section({
   children: ReactNode;
 }) {
   return (
-    <section aria-labelledby={id} className="grid gap-3 border-t pt-6">
+    <section aria-labelledby={id} className="grid gap-4 border-t pt-8">
       <h2 id={id}>{title}</h2>
       {intro && <p className="sub max-w-[70ch]">{intro}</p>}
       {children}
@@ -80,7 +80,7 @@ function Section({
 
 export default function About() {
   return (
-    <div className="grid gap-8">
+    <div className="grid gap-10">
       <PageHead
         eyebrow="Acerca de"
         title="brecha."
@@ -122,97 +122,111 @@ export default function About() {
         </ol>
       </Section>
 
-      <Section id="data" title="Privacidad y autoría de los datos">
-        <dl className="qa max-w-[70ch]">
-          <dt>Tus archivos</dt>
-          <dd>
-            Los archivos que cargas se procesan en este navegador y sus filas no
-            se envían a ningún servidor.
-          </dd>
-          <dt>Procesamiento</dt>
-          <dd>{PROCESSING_NOTE}</dd>
-          <dt>Tus decisiones</dt>
-          <dd>{STORAGE_NOTE}</dd>
-          <dt>Origen de los datos</dt>
-          <dd>
-            El análisis usó una base de datos de acceso de solo lectura. La app
-            contiene datos agregados, sin nombres de operadores ni filas crudas.
-          </dd>
-          <dt>Alcance</dt>
-          <dd>
-            Vista conceptual con datos históricos, sin conexión a una operación
-            activa. Sin chatbot ni modelos predictivos: los escenarios son
-            extrapolaciones lineales, marcadas como tales.
-          </dd>
-        </dl>
-        <Callout className="max-w-[70ch]">
-          <strong>Autoría de los datos.</strong> Datos agregados; su publicación
-          está sujeta a autorización del titular de los datos.
-        </Callout>
+      <Section
+        id="data"
+        title="Privacidad y autoría de los datos"
+        intro="Tus archivos y decisiones se quedan en este navegador; la app solo contiene datos agregados."
+      >
+        <Disclosure title="Ver el detalle">
+          <dl className="qa max-w-[70ch]">
+            <dt>Tus archivos</dt>
+            <dd>
+              Los archivos que cargas se procesan en este navegador y sus filas
+              no se envían a ningún servidor.
+            </dd>
+            <dt>Procesamiento</dt>
+            <dd>{PROCESSING_NOTE}</dd>
+            <dt>Tus decisiones</dt>
+            <dd>{STORAGE_NOTE}</dd>
+            <dt>Origen de los datos</dt>
+            <dd>
+              El análisis usó una base de datos de acceso de solo lectura. La
+              app contiene datos agregados, sin nombres de operadores ni filas
+              crudas.
+            </dd>
+            <dt>Autoría</dt>
+            <dd>
+              Su publicación está sujeta a autorización del titular de los
+              datos.
+            </dd>
+            <dt>Alcance</dt>
+            <dd>
+              Vista conceptual con datos históricos, sin conexión a una
+              operación activa. Sin chatbot ni modelos predictivos: los
+              escenarios son extrapolaciones lineales, marcadas como tales.
+            </dd>
+          </dl>
+        </Disclosure>
       </Section>
 
       <Section id="vs" title="Dashboard tradicional frente a Brecha">
-        <div className="table-wrap max-w-4xl">
-          <Table>
-            <TableCaption className="sr-only">
-              Dashboard tradicional frente a Brecha
-            </TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Dashboard tradicional</TableHead>
-                <TableHead scope="col">Brecha</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {CONTRAST.map(([a, b]) => (
-                <TableRow key={a}>
-                  <TableCell className="whitespace-normal text-muted-foreground">
-                    {a}
-                  </TableCell>
-                  <TableCell className="whitespace-normal">{b}</TableCell>
+        <Disclosure title="Ver la comparación">
+          <div className="table-wrap max-w-4xl">
+            <Table>
+              <TableCaption className="sr-only">
+                Dashboard tradicional frente a Brecha
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Dashboard tradicional</TableHead>
+                  <TableHead scope="col">Brecha</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {CONTRAST.map(([a, b]) => (
+                  <TableRow key={a}>
+                    <TableCell className="whitespace-normal text-muted-foreground">
+                      {a}
+                    </TableCell>
+                    <TableCell className="whitespace-normal">{b}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </Disclosure>
       </Section>
 
       <Section id="map" title="Solicitud de GUNJOP → Entregable">
-        <div className="table-wrap max-w-4xl">
-          <Table>
-            <TableCaption className="sr-only">
-              Solicitud de GUNJOP y entregable correspondiente
-            </TableCaption>
-            <TableHeader>
-              <TableRow>
-                <TableHead scope="col">Solicitud</TableHead>
-                <TableHead scope="col">Entregable</TableHead>
-              </TableRow>
-            </TableHeader>
-            <TableBody>
-              {MAPPING.map(([a, b]) => (
-                <TableRow key={a}>
-                  <TableCell className="w-2/5 align-top whitespace-normal">
-                    <strong>{a}</strong>
-                  </TableCell>
-                  <TableCell className="whitespace-normal">{b}</TableCell>
+        <Disclosure title="Ver el cruce">
+          <div className="table-wrap max-w-4xl">
+            <Table>
+              <TableCaption className="sr-only">
+                Solicitud de GUNJOP y entregable correspondiente
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Solicitud</TableHead>
+                  <TableHead scope="col">Entregable</TableHead>
                 </TableRow>
-              ))}
-            </TableBody>
-          </Table>
-        </div>
+              </TableHeader>
+              <TableBody>
+                {MAPPING.map(([a, b]) => (
+                  <TableRow key={a}>
+                    <TableCell className="w-2/5 align-top whitespace-normal">
+                      <strong>{a}</strong>
+                    </TableCell>
+                    <TableCell className="whitespace-normal">{b}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+        </Disclosure>
       </Section>
 
       <Section
         id="crit"
         title="Criterios de éxito"
-        intro="Metas propuestas para una prueba de usabilidad con profesionales de la operación. Son metas, no resultados: la prueba aún no se ha hecho (protocolo en docs/usability-test.md)."
+        intro="Son metas para una prueba de usabilidad, no resultados: la prueba aún no se ha hecho (protocolo en docs/usability-test.md)."
       >
-        <ul className="plain max-w-[70ch] list-disc">
-          {CRITERIA.map((c) => (
-            <li key={c}>{c}</li>
-          ))}
-        </ul>
+        <Disclosure title={`Ver las ${CRITERIA.length} metas`}>
+          <ul className="plain max-w-[70ch] list-disc text-sm">
+            {CRITERIA.map((c) => (
+              <li key={c}>{c}</li>
+            ))}
+          </ul>
+        </Disclosure>
       </Section>
     </div>
   );

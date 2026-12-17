@@ -30,6 +30,7 @@ import {
   Callout,
   Certainty as CertaintyMark,
   Disclosure,
+  EmptyState,
   OptionSelect,
   PageHead,
   Severity,
@@ -37,9 +38,10 @@ import {
   Src,
   Tile,
 } from "../components/brecha";
-import { Check, Upload } from "lucide-react";
-import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { Check, ChevronLeft, ChevronRight, Upload } from "lucide-react";
+import { useId, useState, type ReactNode } from "react";
 import { ComparisonView } from "../components/Comparison";
+import { fmtRange } from "../lib/range";
 import {
   RELEVO,
   RELEVO_DEFINITION,
@@ -76,7 +78,7 @@ import {
   relevoTarget,
 } from "../domain/protocols";
 import { ROLES, roleById, type RoleId } from "../domain/roles";
-import { fmt0, fmt1, fmt2, formatKpi, kt } from "../lib/format";
+import { fmt0, fmt1, fmt2, fmtDate, formatKpi, kt } from "../lib/format";
 import { CASE_SRC } from "../lib/sources";
 import { hashParam, useRole } from "../lib/store";
 import { CASE_METRIC, type Comparison } from "../verify/compare";
@@ -145,36 +147,38 @@ export default function Decision({ id }: { id: string }) {
         <p className="max-w-[68ch] text-muted-foreground">
           {d.recommendationDetail}
         </p>
-        <h3 className="sr-only">Seis preguntas sobre esta decisión</h3>
-        <dl className="mt-2 grid border-t text-sm">
-          {SIX_QUESTIONS.map((q) => (
-            <div
-              key={q.key}
-              className="grid gap-x-6 gap-y-1 border-b py-3 sm:grid-cols-[200px_minmax(0,1fr)]"
-            >
-              <dt className="font-semibold">{q.q}</dt>
-              <dd className="m-0 max-w-[68ch] leading-relaxed text-muted-foreground">
-                {d.answers[q.key]}
-              </dd>
-            </div>
-          ))}
-        </dl>
-        <Src
-          k={[...CASE_SRC[c.id], "catalogue"]}
-          label="¿De dónde salen estas cifras?"
-        />
+        <Disclosure title="Ver las seis preguntas" className="-mb-1">
+          <h3 className="sr-only">Seis preguntas sobre esta decisión</h3>
+          <dl className="grid border-t text-sm">
+            {SIX_QUESTIONS.map((q) => (
+              <div
+                key={q.key}
+                className="grid gap-x-6 gap-y-1 border-b py-3 sm:grid-cols-[200px_minmax(0,1fr)]"
+              >
+                <dt className="font-semibold">{q.q}</dt>
+                <dd className="m-0 max-w-[68ch] leading-relaxed text-muted-foreground">
+                  {d.answers[q.key]}
+                </dd>
+              </div>
+            ))}
+          </dl>
+          <Src
+            k={[...CASE_SRC[c.id], "catalogue"]}
+            label="¿De dónde salen estas cifras?"
+          />
+        </Disclosure>
       </Panel>
 
       <Tabs
         value={active}
         onValueChange={(v) => setStage(v as StageId)}
-        className="gap-5"
+        className="gap-6"
       >
-        <Stepper loop={loop} active={active} />
+        <Stepper loop={loop} active={active} onStep={setStage} />
         <TabsContent value={active} asChild>
           <section
             aria-label="Contenido de la etapa"
-            className="grid min-w-0 gap-3"
+            className="grid min-w-0 gap-6"
           >
             {active === "descubrimiento" && <Discovery id={c.id} />}
             {active === "demostracion" && <Demonstration id={c.id} />}
@@ -188,7 +192,7 @@ export default function Decision({ id }: { id: string }) {
 
       <section
         aria-labelledby="log"
-        className="grid min-w-0 gap-3 border-t pt-5"
+        className="grid min-w-0 gap-3 border-t pt-6"
       >
         <h2 id="log" className="text-lg">
           Bitácora de esta decisión
@@ -246,81 +250,153 @@ function formatWhen(iso: string) {
     : t.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
 }
 
-/* Progress-line stepper. Keeps Tabs semantics (arrow keys, aria-selected). */
+/* Stage header: what this stage is for, in one line. */
+function StageHead({
+  title,
+  children,
+}: {
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <header className="grid gap-1">
+      <h2 className="text-lg">{title}</h2>
+      {children && (
+        <p className="max-w-[90ch] text-sm text-muted-foreground">{children}</p>
+      )}
+    </header>
+  );
+}
+
+/* Progress-line stepper that always fits its width. Keeps Tabs semantics
+   (arrow keys, aria-selected) from md up; below that it collapses to
+   "Paso n de 6 · Etapa" with previous / next. */
 function Stepper({
   loop,
   active,
+  onStep,
 }: {
   loop: Parameters<typeof stageDone>[0];
   active: StageId;
+  onStep: (s: StageId) => void;
 }) {
-  const listRef = useRef<HTMLDivElement>(null);
-  useEffect(() => {
-    const list = listRef.current;
-    const tab = list?.querySelector<HTMLElement>('[data-state="active"]');
-    if (list && tab) {
-      list.scrollTo({
-        left: tab.offsetLeft - (list.clientWidth - tab.clientWidth) / 2,
-      });
-    }
-  }, [active]);
+  const idx = STAGES.findIndex((s) => s.id === active);
+  const prev = STAGES[idx - 1];
+  const next = STAGES[idx + 1];
   return (
-    <TabsList
-      ref={listRef}
-      aria-label="Ciclo de la decisión"
-      variant="bare"
-      className="no-print flex justify-start gap-0 overflow-x-auto rounded-none"
-    >
-      {STAGES.map((s, i) => {
-        const done = stageDone(loop, s.id);
-        return (
-          <TabsTrigger
-            key={s.id}
-            value={s.id}
-            className={cn(
-              "group/step relative h-auto min-h-11 min-w-24 flex-1 flex-col gap-1.5 rounded-none border-0 bg-transparent px-1 pt-1 pb-2 text-xs font-medium text-muted-foreground shadow-none! data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground",
-              i > 0 &&
-                "before:absolute before:top-[18px] before:right-1/2 before:left-[-50%] before:h-px before:bg-border",
-              i > 0 &&
-                stageDone(loop, STAGES[i - 1]!.id) &&
-                "before:bg-primary",
-            )}
-          >
-            <span
-              aria-hidden="true"
+    <>
+      <div className="no-print flex items-center justify-between gap-2 md:hidden">
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={prev ? `Etapa anterior: ${prev.label}` : "Etapa anterior"}
+          disabled={!prev}
+          onClick={() => prev && onStep(prev.id)}
+        >
+          <ChevronLeft aria-hidden="true" />
+        </Button>
+        <p className="text-center text-sm font-semibold" aria-live="polite">
+          Paso {idx + 1} de {STAGES.length} · {STAGES[idx]?.label}
+        </p>
+        <Button
+          type="button"
+          variant="ghost"
+          size="icon"
+          aria-label={
+            next ? `Etapa siguiente: ${next.label}` : "Etapa siguiente"
+          }
+          disabled={!next}
+          onClick={() => next && onStep(next.id)}
+        >
+          <ChevronRight aria-hidden="true" />
+        </Button>
+      </div>
+      <TabsList
+        aria-label="Ciclo de la decisión"
+        variant="bare"
+        className="no-print hidden grid-cols-6 gap-0 rounded-none md:grid"
+      >
+        {STAGES.map((s, i) => {
+          const done = stageDone(loop, s.id);
+          return (
+            <TabsTrigger
+              key={s.id}
+              value={s.id}
               className={cn(
-                "relative z-10 inline-grid size-7 place-items-center rounded-full border border-input bg-background text-xs font-semibold tabular-nums",
-                done && "border-primary bg-primary text-primary-foreground",
-                "group-data-[state=active]/step:border-primary group-data-[state=active]/step:ring-2 group-data-[state=active]/step:ring-primary group-data-[state=active]/step:ring-offset-2",
+                "group/step relative h-auto min-h-11 min-w-0 flex-col items-center justify-start gap-1.5 rounded-none border-0 bg-transparent px-1 pt-0 pb-1 text-[13px] font-medium whitespace-normal text-muted-foreground shadow-none! data-[state=active]:bg-transparent data-[state=active]:font-semibold data-[state=active]:text-foreground",
+                i > 0 &&
+                  "before:absolute before:top-4 before:right-1/2 before:left-[-50%] before:h-px before:bg-border",
+                i > 0 &&
+                  stageDone(loop, STAGES[i - 1]!.id) &&
+                  "before:bg-primary",
               )}
             >
-              {done ? <Check className="size-3.5" /> : i + 1}
-            </span>
-            <span>
-              {s.label}
-              {done && <span className="sr-only"> (completada)</span>}
-            </span>
-          </TabsTrigger>
-        );
-      })}
-    </TabsList>
+              <span
+                aria-hidden="true"
+                className={cn(
+                  "relative z-10 inline-grid size-8 place-items-center rounded-full border border-input bg-background text-[13px] font-semibold tabular-nums",
+                  done && "border-primary text-primary",
+                  "group-data-[state=active]/step:border-primary group-data-[state=active]/step:bg-primary group-data-[state=active]/step:text-primary-foreground",
+                )}
+              >
+                {done ? <Check className="size-4" /> : i + 1}
+              </span>
+              <span className="text-center leading-tight">
+                {s.label}
+                {done && <span className="sr-only"> (completada)</span>}
+              </span>
+            </TabsTrigger>
+          );
+        })}
+      </TabsList>
+    </>
   );
 }
 
 function Discovery({ id }: { id: CaseId }) {
   const c = caseById(id)!;
+  const [lead, ...more] = c.whatHappens;
+  const main = c.impact.slice(0, 3);
+  const rest = c.impact.slice(3);
   return (
     <>
-      <h2 className="text-lg">¿Qué está pasando?</h2>
-      {c.whatHappens.map((p, i) => (
-        <p key={i}>{p}</p>
-      ))}
-      <div className="tiles">
-        {c.impact.map((it) => (
-          <Tile key={it.label} k={it.label} v={it.value} d={it.note} />
-        ))}
+      <StageHead title="¿Qué está pasando?">{lead}</StageHead>
+      <div className="grid gap-3">
+        <div className="tiles">
+          {main.map((it) => (
+            <Tile key={it.label} k={it.label} v={it.value} d={it.note} />
+          ))}
+        </div>
+        {(more.length > 0 || rest.length > 0) && (
+          <Disclosure title="Ver detalle">
+            <div className="grid gap-3">
+              {more.map((p, i) => (
+                <p key={i} className="max-w-[78ch] text-sm">
+                  {p}
+                </p>
+              ))}
+              {rest.length > 0 && (
+                <dl className="qa">
+                  {rest.map((it) => (
+                    <div key={it.label} className="contents">
+                      <dt>{it.label}</dt>
+                      <dd>
+                        <strong className="tabular-nums">{it.value}</strong>
+                        <span className="text-muted-foreground">
+                          {" "}
+                          · {it.note}
+                        </span>
+                      </dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          </Disclosure>
+        )}
+        <Src k={CASE_SRC[id]} />
       </div>
-      <Src k={CASE_SRC[id]} />
     </>
   );
 }
@@ -329,54 +405,67 @@ function Demonstration({ id }: { id: CaseId }) {
   const c = caseById(id)!;
   return (
     <>
-      <h2 className="text-lg">¿Por qué confiar?</h2>
-      <p className="sub max-w-[78ch]">
+      <StageHead title="¿Por qué confiar?">
         Cada evidencia indica su respaldo: alto (observable y reproducible),
-        medio (evidencia indirecta) o condicionado (depende de un dato que la
-        operación debe confirmar).
-      </p>
+        medio (indirecta) o condicionado (depende de un dato que la operación
+        debe confirmar).
+      </StageHead>
       <ul className="m-0 grid list-none divide-y p-0">
         {c.evidence.map((e, i) => (
           <li key={i} className="grid gap-1.5 py-3 first:pt-0">
-            <div className="flex flex-wrap items-center gap-2">
-              <CertaintyMark level={CERT[e.certainty]} />
-              {e.tier && <span className="eyebrow">{e.tier}</span>}
-            </div>
+            <CertaintyMark level={CERT[e.certainty]} />
             <p className="max-w-[78ch]">{e.text}</p>
-            <p className="small muted max-w-[78ch] break-words">
-              ¿De dónde sale? {e.source}
-            </p>
           </li>
         ))}
       </ul>
       <CaseChart id={id} />
-      <h3>¿Qué no sabemos todavía?</h3>
-      <ul className="plain">
-        {c.unknowns.map((u, i) => (
-          <li key={i}>{u}</li>
-        ))}
-      </ul>
-      {c.notes?.map((n, i) => (
-        <Callout tone="info" key={i}>
-          {n}
-        </Callout>
-      ))}
-      <Disclosure title="Detalle técnico y fuentes reproducibles">
-        <dl className="qa">
-          {c.technical.map((t) => (
-            <div key={t.label} className="contents">
-              <dt>{t.label}</dt>
-              <dd>{t.value}</dd>
-            </div>
-          ))}
-        </dl>
-        <ul className="plain small mt-3">
-          {c.sources.map((s) => (
-            <li key={s.file}>
-              <code>{s.file}</code> — {s.produces}
-            </li>
+      <div className="grid gap-2">
+        <h3>¿Qué no sabemos todavía?</h3>
+        <ul className="plain">
+          {c.unknowns.map((u, i) => (
+            <li key={i}>{u}</li>
           ))}
         </ul>
+      </div>
+      {c.notes && c.notes.length > 0 && (
+        <Callout tone="info">
+          {c.notes.length === 1 ? (
+            c.notes[0]
+          ) : (
+            <ul className="plain">
+              {c.notes.map((n, i) => (
+                <li key={i}>{n}</li>
+              ))}
+            </ul>
+          )}
+        </Callout>
+      )}
+      <Disclosure title="Ver detalle: fuentes de cada evidencia y detalle técnico">
+        <div className="grid gap-4">
+          <ul className="plain small">
+            {c.evidence.map((e, i) => (
+              <li key={i} className="break-words">
+                {e.tier && <strong>{e.tier}. </strong>}
+                ¿De dónde sale? {e.source}
+              </li>
+            ))}
+          </ul>
+          <dl className="qa">
+            {c.technical.map((t) => (
+              <div key={t.label} className="contents">
+                <dt>{t.label}</dt>
+                <dd>{t.value}</dd>
+              </div>
+            ))}
+          </dl>
+          <ul className="plain small">
+            {c.sources.map((s) => (
+              <li key={s.file}>
+                <code>{s.file}</code> — {s.produces}
+              </li>
+            ))}
+          </ul>
+        </div>
       </Disclosure>
     </>
   );
@@ -439,7 +528,6 @@ function RoleSelect({
 }
 
 function DecideStep({ id }: { id: CaseId }) {
-  const d = decisionFor(id);
   const { loops, setStage } = useLoop();
   const [viewRole] = useRole();
   const prev = loops[id]?.decision;
@@ -456,20 +544,19 @@ function DecideStep({ id }: { id: CaseId }) {
   const dateId = useId();
   return (
     <>
-      <h2 className="sr-only">Decisión</h2>
-      <p>
-        Recomendación: <strong>{d.recommendation}</strong>. Tú decides: aprobar,
-        postergar o rechazar. La justificación es obligatoria y queda en la
-        bitácora.
-      </p>
+      <StageHead title="Decisión">
+        Tú decides: aprobar, postergar o rechazar la recomendación. La
+        justificación queda en la bitácora.
+      </StageHead>
       {prev && (
         <Callout tone="info">
           Decisión registrada: <strong>{DECISION_LABEL[prev.verdict]}</strong>{" "}
-          por {roleById(prev.role).name} el {prev.date}. «{prev.justification}»
+          por {roleById(prev.role).name} el {fmtDate(prev.date)}. «
+          {prev.justification}»
         </Callout>
       )}
       <form
-        className="grid max-w-2xl gap-4"
+        className="grid max-w-2xl gap-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (why.trim().length < 10) {
@@ -579,7 +666,7 @@ function InterveneStep({ id }: { id: CaseId }) {
   };
   return (
     <>
-      <h2 className="sr-only">Intervención</h2>
+      <StageHead title="Intervención">{p.objective}</StageHead>
       {!decided || decided.verdict !== "aprobar" ? (
         <Callout tone="warn">
           La decisión aún no está aprobada. Puedes preparar la propuesta, pero
@@ -587,17 +674,15 @@ function InterveneStep({ id }: { id: CaseId }) {
         </Callout>
       ) : null}
 
-      <div className="flex flex-col gap-3 border-t pt-4">
-        <div className="eyebrow">Propuesta de intervención · borrador</div>
-        <h3>{p.title}</h3>
-        <p>
-          <strong>Responsable sugerido:</strong> {p.ownerLabel}
-        </p>
-        <p>
-          <strong>Objetivo:</strong> {p.objective}
-        </p>
+      <section className="grid gap-4" aria-labelledby="iv-proposal">
+        <div className="grid gap-1">
+          <h3 id="iv-proposal">{p.title}</h3>
+          <p className="small muted">
+            Borrador · Responsable sugerido: {p.ownerLabel}
+          </p>
+        </div>
         {p.slider && (
-          <div className="grid gap-3">
+          <div className="grid gap-4">
             <div className="grid max-w-xl gap-1.5">
               <div id={sliderLabel} className="text-sm font-medium">
                 Objetivo de reducción del exceso de tiempo
@@ -622,20 +707,15 @@ function InterveneStep({ id }: { id: CaseId }) {
                 </output>
               </div>
               <p className="small muted">
-                Qué parte del exceso de tiempo de retorno se busca eliminar: 0 %
-                deja todo como está; 100 % llega al retorno habitual.
+                0 % deja todo como está; 100 % llega al retorno habitual (
+                {fmt1(RELEVO_NORMAL_MIN)} min).
               </p>
             </div>
             <div className="tiles">
               <Tile
-                k="Retorno durante el relevo"
-                v={`${fmt1(RELEVO_REF_MIN)} min`}
-                d={`${RELEVO_DEFINITION} · retorno habitual ${fmt1(RELEVO_NORMAL_MIN)} min · 06 h: ${fmt1(RELEVO.h06Min)} min · 18 h: ${fmt1(RELEVO.h18Min)} min`}
-              />
-              <Tile
                 k="Retorno objetivo"
                 v={`${fmt2(t.targetMin)} min`}
-                d={`${fmt1(RELEVO_REF_MIN)} − ${pct} % × (${fmt1(RELEVO_REF_MIN)} − ${fmt1(RELEVO_NORMAL_MIN)})`}
+                d={`hoy ${fmt1(RELEVO_REF_MIN)} min durante el relevo`}
               />
               <Tile
                 k="Viajes por mes"
@@ -648,27 +728,45 @@ function InterveneStep({ id }: { id: CaseId }) {
                 d={`de un techo teórico de ${kt(RELEVO_CEIL_T)}`}
               />
             </div>
-            <Src k={["shift", "simulator"]} />
+            <Disclosure title="Ver cómo se calcula">
+              <ul className="plain small">
+                <li>
+                  Retorno durante el relevo: {fmt1(RELEVO_REF_MIN)} min (
+                  {RELEVO_DEFINITION}). Retorno habitual{" "}
+                  {fmt1(RELEVO_NORMAL_MIN)} min · 06 h: {fmt1(RELEVO.h06Min)}{" "}
+                  min · 18 h: {fmt1(RELEVO.h18Min)} min.
+                </li>
+                <li>
+                  Retorno objetivo = {fmt1(RELEVO_REF_MIN)} − {pct} % × (
+                  {fmt1(RELEVO_REF_MIN)} − {fmt1(RELEVO_NORMAL_MIN)}).
+                </li>
+                <li>Escenario teórico, sujeto a validación operacional.</li>
+              </ul>
+              <Src k={["shift", "simulator"]} />
+            </Disclosure>
           </div>
         )}
-        <h4>Pasos</h4>
-        <ol className="plan">
-          {p.steps.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ol>
-        <h4>
-          Condiciones para evaluar {p.slider ? "el piloto" : "la intervención"}
-        </h4>
-        <ul className="plain">
-          {p.conditions.map((s) => (
-            <li key={s}>{s}</li>
-          ))}
-        </ul>
-        {!p.slider && <Src k={CASE_SRC[id]} />}
+        <div className="grid gap-2">
+          <h4>Pasos</h4>
+          <ol className="plan">
+            {p.steps.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ol>
+        </div>
+        <Disclosure
+          title={`Ver condiciones para evaluar ${p.slider ? "el piloto" : "la intervención"}`}
+        >
+          <ul className="plain">
+            {p.conditions.map((s) => (
+              <li key={s}>{s}</li>
+            ))}
+          </ul>
+          {!p.slider && <Src k={CASE_SRC[id]} />}
+        </Disclosure>
         <div className="row">
           <Button variant="outline" type="button" onClick={() => void copy()}>
-            Copiar propuesta de intervención
+            Copiar propuesta
           </Button>
           {copied && (
             <span role="status" className="small">
@@ -676,13 +774,10 @@ function InterveneStep({ id }: { id: CaseId }) {
             </span>
           )}
         </div>
-        <p className="small muted">
-          Escenario teórico, sujeto a validación operacional.
-        </p>
-      </div>
+      </section>
 
       <form
-        className="grid max-w-3xl gap-4 border-t pt-5"
+        className="grid max-w-3xl gap-4 border-t pt-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (!procedure.trim() || !from || !to) return;
@@ -693,7 +788,7 @@ function InterveneStep({ id }: { id: CaseId }) {
             {
               stage: "intervencion",
               role: owner,
-              what: `Intervención definida: ${procedure.trim()} (${from} a ${to})`,
+              what: `Intervención definida: ${procedure.trim()} (${fmtRange(from, to)})`,
               why: p.objective,
             },
           );
@@ -729,60 +824,67 @@ function InterveneStep({ id }: { id: CaseId }) {
             />
           </Field>
         </div>
-        <div>
+        <div className="row">
           <Button type="submit">Registrar intervención</Button>
+          {prev && (
+            <span className="small muted">
+              Registrada: {prev.procedure} · {roleById(prev.owner).name} ·{" "}
+              {fmtRange(prev.from, prev.to)}
+            </span>
+          )}
         </div>
-        {prev && (
-          <p className="small muted">
-            Registrada: {prev.procedure} · {roleById(prev.owner).name} ·{" "}
-            {prev.from} a {prev.to}
-          </p>
-        )}
       </form>
 
-      <h3>Acciones de esta decisión</h3>
-      <div className="table-wrap">
-        <Table>
-          <TableCaption className="sr-only">
-            Acciones de esta decisión, con responsable, indicador y estado
-          </TableCaption>
-          <TableHeader>
-            <TableRow>
-              <TableHead scope="col">Acción</TableHead>
-              <TableHead scope="col">Responsable</TableHead>
-              <TableHead scope="col">Indicador</TableHead>
-              <TableHead scope="col">Estado</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {mine.map((a) => (
-              <TableRow key={a.id}>
-                <TableCell>{a.title}</TableCell>
-                <TableCell>{a.ownerLabel}</TableCell>
-                <TableCell>{indicatorText(a)}</TableCell>
-                <TableCell>
-                  <OptionSelect
-                    size="sm"
-                    ariaLabel={`Estado de: ${a.title}`}
-                    value={a.state}
-                    onChange={(v) => update(a.id, { state: v as ActionState })}
-                    options={STATES.map((st) => ({
-                      value: st.id,
-                      label: st.label,
-                    }))}
-                  />
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </div>
-      <a className="small" href={`#/acciones?caso=${id}`}>
-        Ver en el centro de acciones →
-      </a>
+      <Disclosure title={`Ver acciones de esta decisión (${mine.length})`}>
+        <div className="grid gap-3">
+          <div className="table-wrap">
+            <Table>
+              <TableCaption className="sr-only">
+                Acciones de esta decisión, con responsable, indicador y estado
+              </TableCaption>
+              <TableHeader>
+                <TableRow>
+                  <TableHead scope="col">Acción</TableHead>
+                  <TableHead scope="col">Responsable</TableHead>
+                  <TableHead scope="col">Indicador</TableHead>
+                  <TableHead scope="col">Estado</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {mine.map((a) => (
+                  <TableRow key={a.id}>
+                    <TableCell>{a.title}</TableCell>
+                    <TableCell>{a.ownerLabel}</TableCell>
+                    <TableCell>{indicatorText(a)}</TableCell>
+                    <TableCell>
+                      <OptionSelect
+                        size="sm"
+                        ariaLabel={`Estado de: ${a.title}`}
+                        value={a.state}
+                        onChange={(v) =>
+                          update(a.id, { state: v as ActionState })
+                        }
+                        options={STATES.map((st) => ({
+                          value: st.id,
+                          label: st.label,
+                        }))}
+                      />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </div>
+          <a className="small w-fit" href={`#/acciones?caso=${id}`}>
+            Ver en el centro de acciones →
+          </a>
+        </div>
+      </Disclosure>
     </>
   );
 }
+
+const DEMO_HEADING = /^Comprobación retrospectiva con datos históricos\.\s*/;
 
 function MeasureStep({ id }: { id: CaseId }) {
   const metric = CASE_METRIC[id];
@@ -821,12 +923,11 @@ function MeasureStep({ id }: { id: CaseId }) {
 
   return (
     <>
-      <h2 className="sr-only">Medición</h2>
-      <p>
+      <StageHead title="Medición">
         {d.answers.funciono} Línea base actual:{" "}
         {formatKpi(baseline.overall[d.kpi], catalogue[d.kpi].unit)}
         {d.kpi === "relevo_return_min" ? ` (${RELEVO_DEFINITION})` : ""}.
-      </p>
+      </StageHead>
       {!metric ? (
         <Callout tone="warn">
           Este indicador requiere telemetría: genere el periodo nuevo con{" "}
@@ -834,20 +935,9 @@ function MeasureStep({ id }: { id: CaseId }) {
           cárguelo en el <a href="#/verificador">verificador</a>.
         </Callout>
       ) : (
-        <>
-          <p className="sub">
-            Carga un CSV de ciclos que incluya el periodo anterior y el
-            posterior a la intervención. Brecha lo separa en la fecha de inicio
-            y compara en condiciones comparables (misma franja horaria, rutas,
-            volquetes activos y mezcla de material). Se procesa en este
-            navegador; no se envía a ningún servidor.
-          </p>
-          <div className="flex flex-wrap items-end gap-3">
-            <Field
-              label="Inicio de la intervención"
-              htmlFor={cutoffId}
-              hint="Separa el antes del después."
-            >
+        <div className="grid gap-3">
+          <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
+            <Field label="Inicio de la intervención" htmlFor={cutoffId}>
               <Input
                 id={cutoffId}
                 type="date"
@@ -857,21 +947,36 @@ function MeasureStep({ id }: { id: CaseId }) {
             </Field>
             <Button
               asChild
-              variant="outline"
+              variant={result || saved ? "outline" : "default"}
               className="cursor-pointer has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
             >
               <label>
                 <Upload aria-hidden="true" />
-                Cargar CSV de ciclos
+                Cargar ciclos
                 <input
                   type="file"
                   accept=".csv,text/csv"
                   className="sr-only"
-                  onChange={(e) => void load(e.target.files?.[0])}
+                  aria-label="Archivo CSV de ciclos"
+                  onChange={(e) => {
+                    void load(e.target.files?.[0]);
+                    e.target.value = "";
+                  }}
                 />
               </label>
             </Button>
+            <p className="small muted sm:pb-2">
+              CSV de ciclos · se procesa en este navegador, no se envía a ningún
+              servidor.
+            </p>
           </div>
+          <Disclosure title="Cómo se compara">
+            <p className="small max-w-[68ch]">
+              Brecha separa el CSV en la fecha de inicio y compara el antes y el
+              después en condiciones comparables: misma franja horaria, rutas,
+              volquetes activos y mezcla de material.
+            </p>
+          </Disclosure>
           {busy && (
             <p role="status" className="small">
               Comparando…
@@ -883,7 +988,7 @@ function MeasureStep({ id }: { id: CaseId }) {
             </p>
           )}
           {result && (
-            <div className="grid gap-3">
+            <div className="grid gap-5">
               <h3>Resultado con {result.name}</h3>
               <ComparisonView c={result.c} />
               <div>
@@ -907,39 +1012,36 @@ function MeasureStep({ id }: { id: CaseId }) {
                     )
                   }
                 >
-                  Guardar esta medición en la decisión
+                  Guardar medición
                 </Button>
               </div>
             </div>
           )}
           {saved && !result && (
-            <div className="grid gap-3">
+            <div className="grid gap-5">
               <h3>
-                Medición guardada ({saved.source}, {saved.date})
+                Medición guardada ({saved.source}, {fmtDate(saved.date)})
               </h3>
               <ComparisonView c={saved.comparison} />
             </div>
           )}
           {!saved && !result && (
-            <Callout tone="info">
-              Periodo nuevo: esperando datos. Brecha no muestra un «después»
-              hasta que cargas ciclos nuevos.
-            </Callout>
+            <EmptyState title="Periodo nuevo: esperando datos. Carga ciclos para ver el «después»." />
           )}
-        </>
+        </div>
       )}
 
       {demoResult && (
-        <section className="demo stack" aria-labelledby="demo">
-          <div className="eyebrow" id="demo">
-            Comprobación retrospectiva con datos históricos
+        <section className="grid gap-5 border-t pt-6" aria-labelledby="demo">
+          <div className="grid gap-3">
+            <h3 id="demo">Comprobación retrospectiva con datos históricos</h3>
+            <Callout tone="warn">{demo.note.replace(DEMO_HEADING, "")}</Callout>
           </div>
-          <Callout tone="warn">{demo.note}</Callout>
-          <p className="small">
-            Antes: {demo.baselineLabel}. Después: {demo.nextLabel}. Calculado
-            con el mismo código que usa el verificador al cargar un CSV.
-          </p>
-          <ComparisonView c={demoResult} src={["demo"]} />
+          <ComparisonView
+            c={demoResult}
+            src={["demo"]}
+            captions={{ base: demo.baselineLabel, next: demo.nextLabel }}
+          />
         </section>
       )}
     </>
@@ -961,22 +1063,21 @@ function LearnStep({ id }: { id: CaseId }) {
   const whyId = useId();
   return (
     <>
-      <h2 className="sr-only">Aprendizaje</h2>
-      <p>
-        ¿Qué hacemos con la intervención? Una intervención que no funcionó
-        también se registra: es aprendizaje operacional.
+      <StageHead title="Aprendizaje">
+        ¿Qué hacemos con la intervención? Una que no funcionó también se
+        registra: es aprendizaje operacional.
         {m
           ? ` Resultado medido: ${m.comparison.verdictLabel}.`
           : " Aún no hay una medición guardada."}
-      </p>
+      </StageHead>
       {prev && (
         <Callout tone="info">
           Registrado: <strong>{LEARNING_LABEL[prev.verdict]}</strong> (
-          {roleById(prev.role).name}, {prev.date}). «{prev.rationale}»
+          {roleById(prev.role).name}, {fmtDate(prev.date)}). «{prev.rationale}»
         </Callout>
       )}
       <form
-        className="grid max-w-2xl gap-4"
+        className="grid max-w-2xl gap-6"
         onSubmit={(e) => {
           e.preventDefault();
           if (why.trim().length < 10) return;

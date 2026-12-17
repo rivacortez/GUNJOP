@@ -4,11 +4,11 @@ import { Textarea } from "@/components/ui/textarea";
 import { Button } from "@/components/ui/button";
 import {
   Panel,
-  Callout,
   ConfirmButton,
   Disclosure,
   OptionSelect,
   PageHead,
+  Segmented,
   Status,
 } from "../components/brecha";
 import { catalogue, type KpiId } from "../data";
@@ -24,6 +24,7 @@ import {
 } from "../domain/actions";
 import { CASES, caseById, type CaseId } from "../domain/cases";
 import { ROLES, roleById, type RoleId } from "../domain/roles";
+import { fmtDate } from "../lib/format";
 import { download, hashParam, useRole } from "../lib/store";
 
 // Read once at load: render must stay pure.
@@ -80,86 +81,38 @@ export default function Actions() {
       <PageHead
         eyebrow="Centro de acciones"
         title="Quién hace qué, para cuándo, y cómo se mide"
-        lede="Las acciones vienen precargadas desde el plan de cada caso. Asigna responsable y fecha, mueve el estado y anota lo que pasó. Una acción pasa a «verificado» solo cuando su indicador mejora en el verificador."
+        lede="Asigna responsable y fecha y mueve el estado. Una acción pasa a «verificado» solo cuando su indicador mejora en el verificador."
       />
 
-      <Callout tone="info">
-        <strong>Almacenamiento.</strong> {STORAGE_NOTE} Para compartir el
-        avance, exporta el archivo JSON y envíalo por el canal de la operación.
-      </Callout>
-
-      <Panel
-        variant="plain"
-        className="no-print"
+      <section
         aria-label="Filtros y archivo"
+        className="no-print grid gap-3"
       >
-        <div className="row">
-          <label className="field min-w-[240px] flex-1 sm:flex-none">
-            Caso
-            <OptionSelect
+        <div className="flex flex-wrap items-end gap-x-6 gap-y-3">
+          <div className="field">
+            <span id="case-filter">Caso</span>
+            <Segmented
+              ariaLabelledby="case-filter"
               value={caseFilter}
               onChange={(v) => setCaseFilter(v as CaseId | "todos")}
               options={[
-                { value: "todos", label: "Todos los casos" },
+                { value: "todos", label: "Todos" },
                 ...CASES.map((c) => ({
                   value: c.id,
-                  label: `${c.number} · ${c.title.slice(0, 48)}${c.title.length > 48 ? "…" : ""}`,
+                  label: <span className="whitespace-nowrap">Caso {c.number}</span>,
                 })),
               ]}
             />
-          </label>
-          <p className="small muted self-end pb-2.5">
+          </div>
+          <p className="m-0 pb-2 text-sm text-muted-foreground">
             Rol:{" "}
             <strong className="text-foreground">
               {role === "todos" ? "todos" : roleById(role).name}
             </strong>{" "}
-            (cámbialo arriba, en «Ver como»)
+            (cámbialo en «Ver como»)
           </p>
-          <div className="row sm:ml-auto sm:self-end">
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() =>
-                download(
-                  `brecha-acciones-${TODAY_ISO}.json`,
-                  exportActions(actions),
-                )
-              }
-            >
-              Exportar JSON
-            </Button>
-            <Button
-              variant="outline"
-              type="button"
-              onClick={() => fileRef.current?.click()}
-            >
-              Importar JSON
-            </Button>
-            <input
-              ref={fileRef}
-              type="file"
-              accept="application/json,.json"
-              hidden
-              onChange={(e) => void onImport(e.target.files?.[0])}
-            />
-            <ConfirmButton
-              label="Restablecer"
-              title="¿Restablecer las acciones sugeridas?"
-              description="Se pierden los cambios guardados en este navegador y vuelve el plan sugerido. No se puede deshacer."
-              confirmLabel="Restablecer"
-              onConfirm={() => {
-                reset();
-                setMsg("Acciones restablecidas al plan sugerido.");
-              }}
-            />
-          </div>
         </div>
-        {msg && (
-          <p className="small" role="status">
-            {msg}
-          </p>
-        )}
-      </Panel>
+      </section>
 
       <NewAction
         defaultCase={caseFilter === "todos" ? "registro" : caseFilter}
@@ -169,6 +122,12 @@ export default function Actions() {
           setMsg(`Acción agregada: ${a.title}`);
         }}
       />
+
+      {msg && (
+        <p className="m-0 text-sm" role="status">
+          {msg}
+        </p>
+      )}
 
       <div className="grid grid-cols-1 gap-8 lg:grid-cols-4 lg:gap-0">
         {STATES.map((s, si) => {
@@ -224,6 +183,51 @@ export default function Actions() {
           );
         })}
       </div>
+
+      <section aria-label="Archivo" className="no-print grid gap-2 border-t pt-6">
+        <div className="row">
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() =>
+              download(
+                `brecha-acciones-${TODAY_ISO}.json`,
+                exportActions(actions),
+              )
+            }
+          >
+            Exportar acciones
+          </Button>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => fileRef.current?.click()}
+          >
+            Importar acciones
+          </Button>
+          <input
+            ref={fileRef}
+            type="file"
+            accept="application/json,.json"
+            hidden
+            onChange={(e) => void onImport(e.target.files?.[0])}
+          />
+          <ConfirmButton
+            label="Restablecer"
+            variant="ghost"
+            title="¿Restablecer las acciones sugeridas?"
+            description="Se pierden los cambios guardados en este navegador y vuelve el plan sugerido. No se puede deshacer."
+            confirmLabel="Restablecer"
+            onConfirm={() => {
+              reset();
+              setMsg("Acciones restablecidas al plan sugerido.");
+            }}
+          />
+        </div>
+        <p className="m-0 text-sm text-muted-foreground">
+          {STORAGE_NOTE} Exporta el JSON para compartir el avance.
+        </p>
+      </section>
     </>
   );
 }
@@ -254,37 +258,54 @@ function ActionCard({
       className="grid gap-3 rounded-lg border bg-card p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
       aria-label={a.title}
     >
-      <div className="grid gap-1.5">
-        <strong className="leading-snug">{a.title}</strong>
+      <strong className="leading-snug">{a.title}</strong>
+      <p className="m-0 flex flex-wrap items-center gap-x-2 gap-y-1 text-sm">
+        <span>{a.ownerLabel || roleById(a.owner).name}</span>
+        <span aria-hidden="true" className="text-muted-foreground">
+          ·
+        </span>
+        <span className="whitespace-nowrap text-muted-foreground">
+          {a.due ? fmtDate(a.due) : "Sin fecha"}
+        </span>
         {overdue && <Status tone="critical">Vencida</Status>}
-      </div>
-      <div className="text-sm text-muted-foreground">
-        <a
-          href={`#/caso/${a.caseId}`}
-          className="flex min-h-11 w-fit items-center md:min-h-0"
-        >
-          Caso {c?.number}
-          <span className="sr-only">: ver caso</span>
-        </a>
-        <p>
-          {a.origin === "manual" ? "Agregada" : "Sugerida"} · indicador:{" "}
-          {indicatorText(a)}
-        </p>
-      </div>
-
-      <p className="text-sm">
-        <span className="text-muted-foreground">Responsable:</span>{" "}
-        {a.ownerLabel || roleById(a.owner).name}
-        {a.due && (
-          <>
-            {" · "}
-            <span className="text-muted-foreground">Límite:</span> {a.due}
-          </>
-        )}
       </p>
-      <Disclosure title="Editar responsable, fecha y notas">
+      <div className="row">
+        {prev && (
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => onChange({ state: prev })}
+            aria-label={`Regresar a ${STATES.find((s) => s.id === prev)?.label}`}
+          >
+            ←
+          </Button>
+        )}
+        {next && (
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => onChange({ state: next })}
+          >
+            Pasar a {STATES.find((s) => s.id === next)?.label.toLowerCase()} →
+          </Button>
+        )}
+      </div>
+      <Disclosure title="Detalle y edición">
         <div className="grid gap-3">
-      <div className="action-meta">
+          <p className="m-0 text-sm text-muted-foreground">
+            <a
+              href={`#/caso/${a.caseId}`}
+              className="whitespace-nowrap"
+            >
+              Caso {c?.number}
+              <span className="sr-only">: ver caso</span>
+            </a>{" "}
+            · {a.origin === "manual" ? "Agregada" : "Sugerida"} · indicador:{" "}
+            {indicatorText(a)}
+          </p>
+          <div className="action-meta">
             <label className="field">
               Responsable
               <OptionSelect
@@ -324,44 +345,21 @@ function ActionCard({
               placeholder="Qué se hizo, qué falta, qué se encontró"
             />
           </label>
+          {a.origin === "manual" && (
+            <div>
+              <ConfirmButton
+                label="Eliminar acción"
+                size="sm"
+                variant="ghost"
+                title="¿Eliminar esta acción?"
+                description={`Se elimina «${a.title}» de este navegador. No se puede deshacer.`}
+                confirmLabel="Eliminar acción"
+                onConfirm={onRemove}
+              />
+            </div>
+          )}
         </div>
       </Disclosure>
-      <div className="row">
-        {prev && (
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={() => onChange({ state: prev })}
-            aria-label={`Regresar a ${STATES.find((s) => s.id === prev)?.label}`}
-          >
-            ←
-          </Button>
-        )}
-        {next && (
-          <Button
-            variant="outline"
-            size="sm"
-            type="button"
-            onClick={() => onChange({ state: next })}
-          >
-            Pasar a {STATES.find((s) => s.id === next)?.label.toLowerCase()} →
-          </Button>
-        )}
-        {a.origin === "manual" && (
-          <div className="ml-auto">
-            <ConfirmButton
-              label="Eliminar"
-              size="sm"
-              variant="ghost"
-              title="¿Eliminar esta acción?"
-              description={`Se elimina «${a.title}» de este navegador. No se puede deshacer.`}
-              confirmLabel="Eliminar acción"
-              onConfirm={onRemove}
-            />
-          </div>
-        )}
-      </div>
     </article>
   );
 }
@@ -385,7 +383,7 @@ function NewAction({
     return (
       <div className="no-print">
         <Button type="button" onClick={() => setOpen(true)}>
-          + Agregar acción
+          Agregar acción
         </Button>
       </div>
     );
