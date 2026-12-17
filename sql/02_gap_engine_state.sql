@@ -1,0 +1,12 @@
+-- Gaps longer than 10 minutes between consecutive cycles of the same truck,
+-- split by engine state using telemetry inside the gap.
+-- Run: psql -X -w -f sql/02_gap_engine_state.sql
+-- Output: data/derived/gaps_engine_state.csv (one row per gap; no operator names).
+--
+-- Per gap:
+--   sec_idle_on   stationary (velocidad < 1) with flow > 2: engine running, truck parked
+--   sec_off       stationary with flow <= 2: engine off or near zero flow
+--   sec_moving    velocidad >= 1
+--   sec_covered   seconds covered by telemetry samples (dt capped at 120 s per sample)
+--   fuel          sum of counter increments between 0 and 10 units
+\copy (with c as (select camion, 'CA-'||substr(camion,3) cam, turno, fin, lead(llega_carguio) over (partition by camion order by llega_carguio) next_start from ciclos), g as (select * from c where next_start is not null and next_start - fin > interval '10 minutes') select g.camion, g.turno, g.fin gap_start, g.next_start gap_end, extract(epoch from g.next_start - g.fin)/60 gap_min, s.n, s.sec_idle_on, s.sec_off, s.sec_moving, s.sec_covered, s.fuel from g cross join lateral (select count(*) n, sum(case when velocidad<1 and caudal>2 then least(dt,120) else 0 end) sec_idle_on, sum(case when velocidad<1 and coalesce(caudal,0)<=2 then least(dt,120) else 0 end) sec_off, sum(case when velocidad>=1 then least(dt,120) else 0 end) sec_moving, sum(least(dt,120)) sec_covered, sum(case when d between 0 and 10 then d end) fuel from (select velocidad, caudal, combustible - lag(combustible) over w d, extract(epoch from fecha_hora - lag(fecha_hora) over w) dt from telemetria t where t.camion=g.cam and t.fecha_hora between g.fin and g.next_start window w as (order by fecha_hora)) x) s order by 1,3) to 'data/derived/gaps_engine_state.csv' csv header

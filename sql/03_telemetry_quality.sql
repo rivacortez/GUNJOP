@@ -1,0 +1,4 @@
+-- Telemetry data-quality inventory per truck (aggregates only).
+-- Run: psql -X -w -f sql/03_telemetry_quality.sql
+-- Output: data/derived/telemetry_quality.csv
+\copy (select camion, count(*) n_rows, min(fecha_hora) first_ts, max(fecha_hora) last_ts, sum((dt > 300)::int) gaps_over_5min, round((sum(case when dt > 300 then dt else 0 end)/3600)::numeric,1) hours_in_gaps_over_5min, sum((d < 0)::int) counter_decreases, sum((d > 10)::int) counter_jumps_over_10, sum((caudal < 0)::int) negative_flow, sum((cota is null)::int) null_elevation, sum((cota < 0)::int) negative_elevation, sum((velocidad > 70)::int) speed_over_70 from (select camion, fecha_hora, caudal, cota, velocidad, combustible - lag(combustible) over w d, extract(epoch from fecha_hora - lag(fecha_hora) over w) dt from telemetria window w as (partition by camion order by fecha_hora)) x group by camion order by camion) to 'data/derived/telemetry_quality.csv' csv header
