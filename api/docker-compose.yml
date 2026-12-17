@@ -1,0 +1,27 @@
+# Local development: API + Postgres. Credentials below are local-only placeholders.
+services:
+  db:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_USER: brecha
+      POSTGRES_PASSWORD: local-dev-only
+      POSTGRES_DB: brecha
+    ports:
+      - "5434:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U brecha -d brecha"]
+      interval: 3s
+      timeout: 3s
+      retries: 20
+  api:
+    build: .
+    depends_on:
+      db:
+        condition: service_healthy
+    environment:
+      DATABASE_URL: postgresql://brecha:local-dev-only@db:5432/brecha
+      CORS_ORIGINS: http://localhost:5173
+      ADMIN_TOKEN: local-admin-token
+      DATA_DIR: data/datasets
+    ports:
+      - "8000:8000"
