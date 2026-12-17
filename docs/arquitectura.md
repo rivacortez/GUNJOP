@@ -6,15 +6,15 @@
 flowchart LR
     CSV["CSV crudo del usuario"] --> W
     subgraph B["Navegador"]
-        SPA["SPA Vite + React + TS<br/>(Vercel)"]
+        SPA["SPA Vite + React + TS<br/>(local)"]
         W["Web Worker<br/>verificador"]
         LS[("localStorage<br/>decisiones, acciones, bitácora")]
         SPA --- W
         SPA --- LS
     end
-    SPA -->|"GET /api/v1<br/>HTTPS + CORS allow-list"| API["FastAPI<br/>SOURCE_MODE = live | snapshot"]
+    SPA -->|"GET /api/v1<br/>127.0.0.1 + CORS allow-list"| API["FastAPI<br/>SOURCE_MODE = live | snapshot"]
     API -->|"live (solo en la máquina del autor)<br/>túnel SSH, solo lectura"| PG[("Postgres de la fuente<br/>provisto por el reto")]
-    API -->|"snapshot (Render, sin BD)"| DS["Agregados JSON<br/>api/data/datasets"]
+    API -->|"snapshot (sin BD)"| DS["Agregados JSON<br/>api/data/datasets"]
 ```
 
 | Capa                       | Tecnología                                 | Responsabilidad                                                                                          |
@@ -26,13 +26,13 @@ flowchart LR
 | Persistencia en el cliente | Una sola interfaz `app/src/repo/`          | Decisiones, acciones y bitácora viven en el `localStorage` del navegador                                 |
 | Memoria del agente         | SQLite local `api/var/` (ignorado por git) | Solo el agente de descubrimientos escribe aquí                                                           |
 
-Modos: `SOURCE_MODE=live` consulta la fuente (4 consultas agregadas, caché de 15 min) y solo corre en la máquina del autor; `snapshot` (por defecto, el de Render) sirve los mismos agregados como JSON, sin base de datos ni credenciales.
+Modos: `SOURCE_MODE=live` consulta la fuente (4 consultas agregadas, caché de 15 min) y solo corre en la máquina del autor; `snapshot` (por defecto) sirve los mismos agregados como JSON, sin base de datos ni credenciales; es también el modo que usaría un despliegue público, que hoy no existe.
 
 Roles con home propio: gerente, jefe_guardia, despachador, planta, mantenimiento, planificador, operador.
 
 ### API
 
-Rutas bajo `/api/v1`: `health`, `data/app`, `data/kpis`, `data/demo-loop`, `verify`, `verify/range` y `verify/windows`, `datasets`, `cases` y `discoveries`. Todas son GET salvo dos POST del agente (abajo); cualquier otro método responde 405. Contrato en `api/openapi.json`. Detalle: [api/README.md](../api/README.md).
+Rutas bajo `/api/v1`: `health`, `data/app`, `data/kpis`, `data/demo-loop`, `verify`, `verify/range` y `verify/windows`, `datasets`, `cases` y `discoveries`. Todas son GET salvo tres POST del agente (abajo); cualquier otro método responde 405. Contrato en `api/openapi.json`. Detalle: [api/README.md](../api/README.md).
 
 ## El agente de descubrimientos
 
@@ -60,7 +60,7 @@ flowchart LR
 | SQLite local       | Corridas, hipótesis, resultados, descubrimientos, feedback y memoria; en `.gitignore`     |
 | Humano             | Aprueba, pide cambios o evidencia, o descarta; el agente nunca actúa sobre la operación   |
 
-El agente **no corre en Render**: la fuente solo es accesible por el túnel SSH local. Sus dos únicas rutas de escritura (`POST /discoveries/runs` y `/discoveries/{id}/feedback`) escriben en el SQLite local, nunca en la fuente.
+El agente **no corre en un despliegue público** (no hay ninguno): la fuente solo es accesible por el túnel SSH local. Sus tres únicas rutas de escritura (`POST /discoveries/runs`, `/discoveries/{id}/feedback` y `/discoveries/ask`) escriben en el SQLite local, nunca en la fuente.
 
 ## El ciclo cerrado
 
@@ -95,8 +95,8 @@ Imprecisiones conocidas de la imagen:
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Modelo de datos con `telemetria`, `ciclos`, `produccion`, `despacho`, `equipos` | La fuente tiene **2 tablas**: `ciclos` y `telemetria`                                                                                                         |
 | Almacenamiento derivado en PostgreSQL a partir de la fuente                     | No se escribió nada en la fuente (solo lectura). Los agregados son JSON; las decisiones viven en el `localStorage` y la memoria del agente en un SQLite local |
-| «Sin backend en la nube»; publicación en GitHub Pages                           | Se construyó una API (FastAPI en Render, modo snapshot) y la SPA va en Vercel                                                                                 |
-| Docker como entorno de despliegue                                               | Docker solo para el `docker compose` local; Render usa runtime nativo de Python                                                                               |
+| «Sin backend en la nube»; publicación en GitHub Pages                           | Se construyó una API (FastAPI) y una SPA, que corren en local; nada está desplegado                                                                                 |
+| Docker como entorno de despliegue                                               | Docker solo para el `docker compose` local de la API en modo snapshot; `render.yaml` (opcional, no activo) usa el runtime nativo de Python                                                                               |
 | «No se utilizan simulaciones»                                                   | La app sí tiene un simulador contrafactual                                                                                                                    |
 | «Processamiento»                                                                | Error de ortografía: «Procesamiento»                                                                                                                          |
 
@@ -105,7 +105,7 @@ Imprecisiones conocidas de la imagen:
 | Riesgo                     | Control                                                                                                                                                                                                                                                                |
 | -------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Filtración de datos crudos | El CSV se procesa en un Web Worker y no se sube; ninguna respuesta de la API contiene nombres de operadores, GPS ni registros por fila (test con base sintética; el constructor del payload rechaza esas claves)                                                       |
-| Escritura en la fuente     | Tres capas: usuario de BD sin permisos de escritura, transacción `default_transaction_read_only` con `statement_timeout`, y API que responde 405 a todo método distinto de GET, HEAD u OPTIONS (salvo los 2 POST del agente, que no tocan la fuente)                   |
+| Escritura en la fuente     | Tres capas: usuario de BD sin permisos de escritura, transacción `default_transaction_read_only` con `statement_timeout`, y API que responde 405 a todo método distinto de GET, HEAD u OPTIONS (salvo los 3 POST del agente, que no tocan la fuente)                   |
 | Acceso local               | En modo live la API solo escucha en `127.0.0.1` y responde 403 a clientes que no son loopback                                                                                                                                                                          |
 | CORS                       | Allow-list explícita en `CORS_ORIGINS`; `*` se rechaza                                                                                                                                                                                                                 |
 | Abuso                      | Pool de máximo 2 conexiones, pocas consultas cacheadas 15 min, y `?refresh=true` limitado a una vez cada 60 s                                                                                                                                                          |
@@ -113,23 +113,23 @@ Imprecisiones conocidas de la imagen:
 | Secretos                   | Solo variables de entorno; el DSN no lleva contraseña (libpq la lee de pgpass); ningún secreto en el repo                                                                                                                                                              |
 | Fuente de datos            | Acceso solo por túnel SSH que abre el autor a mano, y solo en modo live local                                                                                                                                                                                          |
 | Datos enviados a OpenAI    | Solo resultados agregados de herramientas con allowlist de columnas; sin filas, operadores, GPS ni credenciales. Datos y notas van en bloques `<untrusted_data>`; cada solicitud queda guardada y se ve en la UI. Las notas humanas son texto libre y viajan al modelo |
-| Escrituras del agente      | Solo 2 POST: modo live, cliente loopback, `Origin` permitido, `X-Brecha-Token` opcional; escriben en SQLite local, nunca en la fuente                                                                                                                                  |
+| Escrituras del agente      | Solo 3 POST: modo live, cliente loopback, `Origin` permitido, `X-Brecha-Token` opcional; escriben en SQLite local, nunca en la fuente                                                                                                                                  |
 | Rol de usuario             | Es una elección libre, no un login: aceptable para una demo de concepto; no para producción                                                                                                                                                                            |
 
 ## Despliegue
 
 Nada está desplegado: la app y el agente corren en local (ver [ejecutar.md](ejecutar.md)).
 
-El despliegue público es en modo snapshot y **no incluye el agente** (ver arriba).
+Lo que sigue es una opción preparada, no activa. Un despliegue público sería en modo snapshot y **no incluiría el agente** (ver arriba).
 
-| Pieza | Plataforma                    | Configuración                                                                                                                                |
+| Pieza | Opción                        | Configuración                                                                                                                                |
 | ----- | ----------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------- |
 | SPA   | Vercel                        | Preset Vite, directorio raíz `app`, build `npm run build`, salida `dist`; sin rewrites (rutas hash). `VITE_API_URL` apunta a la API          |
 | API   | Render (web service gratuito) | `render.yaml` en la raíz: `rootDir: api`, `healthCheckPath: /api/v1/health`, `DATA_DIR=data/datasets`; modo snapshot, sin BD ni credenciales |
 
 Variable a definir a mano: `CORS_ORIGINS` (URL de Vercel).
 
-### Límites del plan gratuito
+### Límites del plan gratuito (si se desplegara)
 
 | Límite                                     | Efecto                      | Mitigación                                                                            |
 | ------------------------------------------ | --------------------------- | ------------------------------------------------------------------------------------- |

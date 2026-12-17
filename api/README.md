@@ -36,7 +36,7 @@ Serves `api/data/datasets/*.json`. Docs: http://localhost:8000/docs. Docker: `do
 Check: `curl http://127.0.0.1:8000/api/v1/health` → `"mode":"live"`, `"source":{"reachable":true}`.
 The first data request runs 4 queries (~seconds); the result is cached.
 
-## Endpoints (GET, plus the discovery agent's two POST routes; all under `/api/v1`)
+## Endpoints (GET, plus the discovery agent's three POST routes; all under `/api/v1`)
 
 | Path                                                     | Returns                                                                                                                                                                                                                                                                                        |
 | -------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -62,7 +62,7 @@ The verifier is the method of `analysis/verify.py`: seeded cluster bootstrap (B=
 ## Guarantees
 
 - **Read-only.** Any method other than GET, HEAD or OPTIONS answers 405 before routing. The only
-  exceptions are `POST /discoveries/runs` and `POST /discoveries/{id}/feedback` (live mode only, see
+  exceptions are `POST /discoveries/runs`, `POST /discoveries/{id}/feedback` and `POST /discoveries/ask` (live mode only, see
   "Discovery agent"); they write the agent's own local SQLite file, never the source database. Every source
   connection sets `default_transaction_read_only=on` and a read-only session, `statement_timeout`
   (`STATEMENT_TIMEOUT_S`, 60 s) and `application_name=brecha-readonly`; the pool has at most 2 connections.
@@ -154,8 +154,8 @@ header `X-Brecha-Token` equal to `BRECHA_LOCAL_TOKEN` when that variable is set.
 One-off run from the shell (same live environment as above): `.venv\Scripts\python -m brecha.discovery run`
 (`--from`, `--to`, `--force`).
 
-Render (snapshot mode) cannot run the agent: the source database is only reachable through your own
-local SSH tunnel, so the agent exists only on your machine.
+A snapshot deployment (for example on Render) cannot run the agent: the source database is only
+reachable through your own local SSH tunnel, so the agent exists only on your machine.
 
 Set the key in your own shell, never in a file:
 
@@ -206,7 +206,7 @@ ports verify.py), `brecha/source.py` read-only pool and SQL, `brecha/service.py`
 `brecha/routers/` endpoints. `analysis/*.py` still run the offline pipeline from CSVs; they were
 not rewired to import this package (they are stdlib-only scripts outside the deployed `api/` folder).
 
-## Deploy on Render
+## Deploy on Render (optional, not active)
 
-`render.yaml` defines one free web service in snapshot mode: no database, no credentials. Set
+Nothing is deployed today. `render.yaml` defines one free web service in snapshot mode: no database, no credentials. Set
 `CORS_ORIGINS` to your frontend URL. Free plan: the service sleeps after 15 min idle.

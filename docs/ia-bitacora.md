@@ -108,6 +108,8 @@ AI-assisted build of `app/` ("brecha."), a static Vite + React + TypeScript app.
 
 ## Backend build (api/)
 
+> Superseded by "Backend read-only" below: this first write API (decision log, admin reset, Alembic, SQLAlchemy, its own Postgres) was removed. Kept as history.
+
 - Built `api/`: FastAPI + Pydantic v2 + SQLAlchemy 2 (psycopg 3) + Alembic, with `render.yaml` at the repo root. Docs for each library were checked with context7 first.
 - Resources under `/api/v1`: cases (read-only, seeded from `api/data/cases.json`), decisions, decision-log, actions, interventions, verifications, learning, datasets, health, and an admin reset. 65 pytest tests pass; ruff and mypy (strict) are clean.
 - Decisions:

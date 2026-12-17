@@ -4,7 +4,7 @@
 
 | Ítem                   | Detalle                                                                                                                                               |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Fuente                 | Base de datos de solo lectura provista por el reto, vía túnel SSH, solo para el análisis offline                                                      |
+| Fuente                 | Base de datos de solo lectura provista por el reto, vía un túnel SSH que abre el autor (análisis offline y modo live de la API)                                                      |
 | Tablas                 | 2: `ciclos` (8,747 filas) y `telemetria` (~2.26 M filas)                                                                                              |
 | Periodo                | 2026-08-15 a 2026-09-14; 6 volquetes, 2 guardias (A/B), 9 palas                                                                                       |
 | Salida                 | Agregados en `data/derived/` (CSV) y JSON de la app; sin filas crudas ni nombres                                                                      |
@@ -30,7 +30,7 @@
 | Rankings                 | Ver si el registro ordena bien                        | Correlación de rango de medias de grupo, n ≥ 50                                                          |
 | Efectos fijos            | Aislar el efecto del peso sobre el combustible        | Efectos fijos camión × origen × destino, controlando distancia                                           |
 | Errores cluster-robustos | Los viajes de una misma guardia no son independientes | CR1; clusters = camión × guardia × fecha de guardia (242). El IC pasó de ±0.064 a ±0.0665                |
-| Placebo                  | Descartar que el combustible suba por otra causa      | Mismo modelo con el combustible del **retorno vacío**: 0.009 ±0.063, ~0                                  |
+| Placebo                  | Descartar que el combustible suba por otra causa      | Mismo modelo con el combustible del **regreso sin carga**: 0.009 ±0.063, ~0                                  |
 | Relevo                   | Ubicar la pérdida                                     | Duración por fase según hora de inicio; ciclos por hora vs hora mediana; huecos entre ciclos (mediana 0) |
 
 Qué **no** puede probar el análisis: un offset constante de la balanza (por ejemplo, todas las lecturas 3 % altas). Eso necesita báscula.
@@ -72,7 +72,7 @@ Tolerancia de cada métrica: ~1.5 × el mayor cambio semana a semana entre W34 y
 
 | Métrica                              | Base W33–35                       | Siguiente W36–38                  | Veredicto                                               |
 | ------------------------------------ | --------------------------------- | --------------------------------- | ------------------------------------------------------- |
-| Retorno vacío en el relevo (mediana) | 21.34 min (n = 276, 168 clusters) | 26.32 min (n = 184, 127 clusters) | **Empeoramiento significativo**, IC 95 % [+2.35, +7.77] |
+| Regreso sin carga en el relevo (mediana) | 21.34 min (n = 276, 168 clusters) | 26.32 min (n = 184, 127 clusters) | **Empeoramiento significativo**, IC 95 % [+2.35, +7.77] |
 | Otras métricas                       |                                   |                                   | Sin diferencia significativa                            |
 
 Es un descubrimiento, no una validación de la herramienta. La causa no se atribuye.

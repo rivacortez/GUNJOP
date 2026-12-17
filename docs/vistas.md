@@ -11,7 +11,7 @@
 1. **Inicio**: lee la decisión #1 y pulsa **Tomar la decisión**.
 2. **Descubrimientos**: revisa lo que encontró el agente y abre uno con **Ver evidencia y decidir →**.
 3. **Decisión**: registra qué decides (Decidir), cómo lo harás (Ejecutar) y cómo lo medirás (Medir).
-4. **Medir**: la app lee el «después» de la base y te dice si el indicador mejoró.
+4. **Medir**: con la base conectada (modo live), la app lee el «después» y te dice si el indicador mejoró; sin conexión, puedes cargar un CSV.
 
 > Todas las cifras son agregadas y de un periodo histórico (15 ago – 14 set 2026). La app no está conectada a una operación activa.
 

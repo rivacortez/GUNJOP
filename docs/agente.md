@@ -174,6 +174,6 @@ Luego abre la app y entra a Descubrimientos → «Analizar periodo». Alternativ
 
 ## Límites
 
-- **No corre en Render.** El despliegue público sirve el snapshot; la fuente solo es alcanzable por tu túnel SSH local. La demostración del agente es local.
-- **Sin corrida real con OpenAI todavía.** Falta la prueba en vivo supervisada.
+- **Solo corre en local.** No hay despliegue público; un despliegue en modo snapshot no podría correr el agente, porque la fuente solo es alcanzable por tu túnel SSH local.
+- **Una sola corrida real supervisada** (17 dic 2026, descrita arriba): no hay historial de corridas en el tiempo.
 - **Es una propuesta, no un veredicto.** El Gate reduce falsos positivos, no los elimina; un humano decide.

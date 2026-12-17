@@ -31,7 +31,7 @@ Mecanismo desconocido (candidatos: estimación volumétrica, conteo de cucharone
 | Cifra                             | Valor                                                                                           |
 | --------------------------------- | ----------------------------------------------------------------------------------------------- |
 | Pendiente tramo cargado           | **+0.084** unidades de contador por t, IC 95 % ±0.067 → [0.017, 0.150]; 242 clusters, n = 3,962 |
-| Placebo (retorno vacío)           | 0.009 ±0.063: indistinguible de cero                                                            |
+| Placebo (regreso sin carga)           | 0.009 ±0.063: indistinguible de cero                                                            |
 | Cuartil más pesado vs más liviano | +8.5 % combustible por km (1.364 vs 1.256; n = 929 + 929)                                       |
 | Por el peso extra (22.6 t/viaje)  | +13.6 % de combustible cargado (2.8 %–24.4 %); ~16.4 k unidades/mes (3.4 k–29.4 k)              |
 | Densidad                          | Stock OXI 3 240.3 t, Magnetita 239.3, TAJO JUSTA 236.1, ripios 198.9                            |
@@ -57,10 +57,10 @@ El IC excluye cero por poco: es evidencia de apoyo, no concluyente. La densidad 
 | Cifra                           | Valor                                                                                            |
 | ------------------------------- | ------------------------------------------------------------------------------------------------ |
 | Ciclos que empiezan 06 h y 18 h | Mediana **~40 min vs 20 min**                                                                    |
-| Dónde está el exceso            | Retorno vacío: mediana 23.7 vs 5.5 min                                                           |
+| Dónde está el exceso            | Regreso sin carga: mediana 22.8 min (06 h y 18 h juntas; 23.7 a las 06 h y 22.4 a las 18 h) vs 5.5 min |
 | Impacto                         | ~290 ciclos/mes menos ≈ **68 kt** de balanza (3.3 % de ciclos); 153 camión-hora sobre la mediana |
 
-El turno cambia a las 07:00 y 19:00. Se registra como retorno largo, no como demora. **Acción (supervisores):** mover el traspaso para que no ocurra durante el retorno vacío.
+El turno cambia a las 07:00 y 19:00. Se registra como regreso largo, no como demora. **Acción (supervisores):** mover el traspaso para que no ocurra durante el regreso sin carga.
 
 ## H5. Rankings por registro: orígenes al revés, palas débil — nivel 1
 
