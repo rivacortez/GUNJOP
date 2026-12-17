@@ -23,7 +23,10 @@ export interface RemoteData {
 
 /** Accepts "http://host:8000", "http://host:8000/" or ".../api/v1" and returns ".../api/v1". */
 export function apiBase(url: string): string {
-  const root = url.trim().replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+  const root = url
+    .trim()
+    .replace(/\/+$/, "")
+    .replace(/\/api\/v1$/, "");
   return `${root}/api/v1`;
 }
 
@@ -80,7 +83,10 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
   typeof v === "object" && v !== null && !Array.isArray(v);
 
 /** Removes the top-level `meta`; the rest is the exact shape of the bundled JSON. */
-export function stripMeta(payload: unknown): { rest: unknown; meta: Meta | null } {
+export function stripMeta(payload: unknown): {
+  rest: unknown;
+  meta: Meta | null;
+} {
   if (!isObj(payload)) return { rest: payload, meta: null };
   const { meta, ...rest } = payload;
   const m = isObj(meta) ? meta : null;
@@ -92,17 +98,31 @@ export function stripMeta(payload: unknown): { rest: unknown; meta: Meta | null 
             source: m.source,
             generated_at: String(m.generated_at ?? ""),
             query_ms: Number(m.query_ms ?? 0),
-            cache_ttl_s: typeof m.cache_ttl_s === "number" ? m.cache_ttl_s : undefined,
+            cache_ttl_s:
+              typeof m.cache_ttl_s === "number" ? m.cache_ttl_s : undefined,
           }
         : null,
   };
 }
 
 /** Cheap structural check: enough to refuse a payload the pages would crash on. */
-export function validate(app: unknown, kpis: unknown, demo: unknown): string | null {
-  if (!isObj(app) || !Array.isArray(app.impact_total) || app.impact_total.length === 0)
+export function validate(
+  app: unknown,
+  kpis: unknown,
+  demo: unknown,
+): string | null {
+  if (
+    !isObj(app) ||
+    !Array.isArray(app.impact_total) ||
+    app.impact_total.length === 0
+  )
     return "respuesta /data/app inválida";
-  if (!isObj(kpis) || !isObj(kpis.overall) || !isObj(kpis.catalogue) || !Array.isArray(kpis.weekly))
+  if (
+    !isObj(kpis) ||
+    !isObj(kpis.overall) ||
+    !isObj(kpis.catalogue) ||
+    !Array.isArray(kpis.weekly)
+  )
     return "respuesta /data/kpis inválida";
   if (!isObj(demo)) return "respuesta /data/demo-loop inválida";
   return null;
@@ -114,10 +134,12 @@ export async function fetchData(
   opts: { fetchFn?: FetchFn; timeoutMs?: number } = {},
 ): Promise<RemoteData> {
   const base = apiBase(url);
+  // A cold live load queries the source DB through the SSH tunnel (~9 s); 8 s was too short.
+  const o = { timeoutMs: 30_000, ...opts };
   const [a, k, d] = await Promise.all([
-    getJson(base, "/data/app", opts),
-    getJson(base, "/data/kpis", opts),
-    getJson(base, "/data/demo-loop", opts),
+    getJson(base, "/data/app", o),
+    getJson(base, "/data/kpis", o),
+    getJson(base, "/data/demo-loop", o),
   ]);
   const app = stripMeta(a);
   const kpis = stripMeta(k);
@@ -130,7 +152,10 @@ export async function fetchData(
     kpis: kpis.rest,
     demo: demo.rest,
     meta: app.meta,
-    queryMs: app.meta.query_ms + (kpis.meta?.query_ms ?? 0) + (demo.meta?.query_ms ?? 0),
+    queryMs:
+      app.meta.query_ms +
+      (kpis.meta?.query_ms ?? 0) +
+      (demo.meta?.query_ms ?? 0),
   };
 }
 
@@ -194,15 +219,26 @@ export const fetchDiscoveries = (url: string, opts: Opts = {}) =>
   getJson(apiBase(url), "/discoveries", opts);
 
 /** GET /discoveries/{id}: the full dossier, including revisions[]. */
-export const fetchDiscoveryDossier = (url: string, id: string, opts: Opts = {}) =>
-  getJson(apiBase(url), `/discoveries/${encodeURIComponent(id)}`, opts);
+export const fetchDiscoveryDossier = (
+  url: string,
+  id: string,
+  opts: Opts = {},
+) => getJson(apiBase(url), `/discoveries/${encodeURIComponent(id)}`, opts);
 
 /** GET /discoveries/{id}/payload: exactly what was sent to the model. Rejects with ApiError(404) if none. */
-export const fetchDiscoveryPayload = (url: string, id: string, opts: Opts = {}) =>
+export const fetchDiscoveryPayload = (
+  url: string,
+  id: string,
+  opts: Opts = {},
+) =>
   getJson(apiBase(url), `/discoveries/${encodeURIComponent(id)}/payload`, opts);
 
 /** GET /discoveries/runs/{run_id}. */
-export const fetchDiscoveryRun = (url: string, runId: string, opts: Opts = {}) =>
+export const fetchDiscoveryRun = (
+  url: string,
+  runId: string,
+  opts: Opts = {},
+) =>
   getJson(apiBase(url), `/discoveries/runs/${encodeURIComponent(runId)}`, opts);
 
 /* ---- The ONLY non-GET calls of the app: two explicit functions below. ----
@@ -213,7 +249,9 @@ export const fetchDiscoveryRun = (url: string, runId: string, opts: Opts = {}) =
 export function isLocalApi(url: string): boolean {
   try {
     const h = new URL(apiBase(url)).hostname;
-    return h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+    return (
+      h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1"
+    );
   } catch {
     return false;
   }
@@ -230,7 +268,10 @@ async function postLocal(
   const ctl = new AbortController();
   const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 8000);
   try {
-    const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
+    const headers: Record<string, string> = {
+      "Content-Type": "application/json",
+      Accept: "application/json",
+    };
     if (opts.token) headers["X-Brecha-Token"] = opts.token;
     return await f(`${apiBase(url)}${path}`, {
       method: "POST",
@@ -262,11 +303,22 @@ export async function postDiscoveryFeedback(
     reason: string;
     role: string;
     edited_proposal?: string;
-    outcome?: { kpi: string; base_start: string; base_end: string; new_start: string; new_end: string };
+    outcome?: {
+      kpi: string;
+      base_start: string;
+      base_end: string;
+      new_start: string;
+      new_end: string;
+    };
   },
   opts: Opts & { token?: string } = {},
 ): Promise<WriteResult> {
-  const res = await postLocal(url, `/discoveries/${encodeURIComponent(id)}/feedback`, body, opts);
+  const res = await postLocal(
+    url,
+    `/discoveries/${encodeURIComponent(id)}/feedback`,
+    body,
+    opts,
+  );
   if (!res) return { ok: false, status: null, detail: "" };
   if (res.ok) return { ok: true, status: res.status, detail: "" };
   let json: unknown = null;
@@ -286,7 +338,10 @@ export async function postDiscoveryRun(
   opts: Opts & { token?: string } = {},
 ): Promise<unknown> {
   const res = await postLocal(url, "/discoveries/runs", body, opts);
-  if (!res) throw new Error("No se pudo iniciar el análisis: se necesita el servidor local en vivo.");
+  if (!res)
+    throw new Error(
+      "No se pudo iniciar el análisis: se necesita el servidor local en vivo.",
+    );
   let json: unknown = null;
   try {
     json = await res.json();
