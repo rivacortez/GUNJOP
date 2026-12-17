@@ -32,7 +32,6 @@ import {
   Segmented,
   Severity,
   Status,
-  Tile,
 } from "../components/brecha";
 import { Field, RoleSelect } from "../components/form";
 import { SourceBadge } from "../components/SourceBadge";
@@ -60,6 +59,7 @@ import {
   firstAction,
   formatImpact,
   impactHeadline,
+  restOfAction,
   formatValue,
   knownCaseId,
   runIsDone,
@@ -100,11 +100,21 @@ function useDefaultRole(): [RoleId, (r: RoleId) => void] {
   return useState<RoleId>(viewRole === "todos" ? "gerente" : viewRole);
 }
 
+const PRIORITY_WORD: Record<Discovery["priority"], string> = {
+  critica: "crítica",
+  alta: "alta",
+  media: "media",
+  baja: "baja",
+};
+
 function Marks({ d }: { d: Discovery }) {
   const notes = textNotes(d);
   return (
     <div className="row gap-x-4 gap-y-1.5">
-      <Severity level={SEVERITY_LEVEL[d.priority]} />
+      <Severity
+        level={SEVERITY_LEVEL[d.priority]}
+        label={`Prioridad ${PRIORITY_WORD[d.priority]}`}
+      />
       <CertaintyMark level={CERTAINTY_LEVEL[d.certainty]} />
       <span className="small muted">{ORIGIN_LABEL[d.origin]}</span>
       {d.novelty !== "nuevo" && (
@@ -213,13 +223,6 @@ function Feed() {
     </div>
   );
 }
-
-const PRIORITY_WORD: Record<Discovery["priority"], string> = {
-  critica: "crítica",
-  alta: "alta",
-  media: "media",
-  baja: "baja",
-};
 
 function Row({ d, status }: { d: Discovery; status: Tab }) {
   const known = knownCaseId(d, (c) => !!caseById(c));
@@ -492,6 +495,9 @@ function Detail({ id }: { id: string }) {
 
   const status = statusOf(d, store);
   const known = knownCaseId(d, (c) => !!caseById(c));
+  const head = impactHeadline(d.impact);
+  const hasCi = d.impact.ci_low !== null && d.impact.ci_high !== null;
+  const how = restOfAction(d.recommended_decision);
   return (
     <>
       {back}
@@ -500,57 +506,89 @@ function Detail({ id }: { id: string }) {
           {plainWords(d.question)}
         </h1>
         <Marks d={d} />
-        <p className="lede">{plainWords(d.summary)}</p>
       </header>
 
-      {d.why_it_matters && (
-        <section aria-labelledby="why" className="grid max-w-[78ch] gap-1">
-          <h2 id="why" className="eyebrow">
-            Por qué importa
-          </h2>
-          <p>{d.why_it_matters}</p>
-        </section>
-      )}
-
-      <section aria-label="Cifras clave" className="grid gap-3">
-        <div className="tiles">
-          <Tile
-            k={d.impact.label || "Impacto estimado"}
-            v={formatImpact(d.impact)}
-          />
-          {d.figures.slice(0, 2).map((f) => (
-            <Tile
-              key={f.label}
-              k={f.label}
-              v={formatValue(f.value, f.unit)}
-              d={f.note ?? undefined}
-            />
-          ))}
+      {/* 1. The answer: one number, what it means, why it matters. */}
+      <section
+        aria-labelledby="found"
+        className="grid max-w-4xl gap-4 rounded-xl border bg-card p-5 sm:p-6"
+      >
+        <h2 id="found" className="eyebrow">
+          Lo que encontró
+        </h2>
+        <div className="grid gap-5 sm:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)] sm:items-end">
+          <div className="grid gap-1">
+            <p className="m-0 text-4xl font-semibold tabular-nums">
+              {head.value}
+              {head.unit && (
+                <span className="ml-2 text-lg font-medium text-muted-foreground">
+                  {head.unit}
+                </span>
+              )}
+            </p>
+            <p className="m-0 text-sm">{plainWords(d.impact.label)}</p>
+            {hasCi && (
+              <p className="small muted m-0">
+                Rango probable: {formatImpact(d.impact).split("rango ")[1]}
+              </p>
+            )}
+          </div>
+          {d.figures.length > 1 && (
+            <dl className="m-0 grid gap-2 sm:border-l sm:pl-5">
+              {d.figures.slice(0, 3).map((f) => (
+                <div
+                  key={f.label}
+                  className="flex items-baseline justify-between gap-4"
+                >
+                  <dt className="small muted">{plainWords(f.label)}</dt>
+                  <dd className="m-0 text-sm font-semibold tabular-nums">
+                    {formatValue(f.value, f.unit)}
+                  </dd>
+                </div>
+              ))}
+            </dl>
+          )}
         </div>
+        {d.why_it_matters && (
+          <p className="m-0 max-w-[78ch] border-t pt-4 text-sm">
+            <span className="font-medium">Por qué importa: </span>
+            {plainWords(d.why_it_matters)}
+          </p>
+        )}
         {known && (
           <a className="small w-fit" href={`#/decision/${known}`}>
-            Ya en tus decisiones: {caseById(known)?.title ?? known} →
+            Ya está en tus decisiones: {caseById(known)?.title ?? known} →
           </a>
         )}
       </section>
 
-      <Panel className="border-l-4 border-l-primary" aria-labelledby="rec">
+      {/* 2. What to do, with the human's choice right under it. */}
+      <Panel
+        className="max-w-4xl border-l-4 border-l-primary"
+        aria-labelledby="rec"
+      >
         <h2 className="eyebrow" id="rec">
-          Decisión recomendada
+          Qué te propone el agente
         </h2>
-        <p className="rec-title">{d.recommended_decision}</p>
+        <p className="m-0 text-lg font-semibold leading-snug">
+          {plainWords(firstAction(d.recommended_decision))}
+        </p>
+        {how && <p className="m-0 max-w-[78ch] text-sm">{plainWords(how)}</p>}
         {d.owner_suggested && (
-          <p className="small muted">
+          <p className="small muted m-0">
             Responsable sugerido: {d.owner_suggested}
           </p>
         )}
+        <div className="border-t pt-4">
+          <Actions d={d} status={status} />
+        </div>
       </Panel>
 
-      <Disclosure title="Ver expediente de evidencia">
+      {/* 3. How it was proven: collapsed. */}
+      <Disclosure title="¿Cómo lo comprobó? Ver evidencia">
+        <p className="max-w-[78ch] text-sm">{plainWords(d.summary)}</p>
         <Dossier d={d} revisions={dossier?.revisions ?? []} live={live} />
       </Disclosure>
-
-      <Actions d={d} status={status} />
     </>
   );
 }
@@ -956,9 +994,9 @@ function Actions({ d, status }: { d: Discovery; status: FeedStatus }) {
           </Button>
         ))}
       </div>
-      <p className="small muted">
-        Al aprobar, la propuesta pasa a Decidir para que la revises y la
-        registres tú.
+      <p className="small muted m-0">
+        Aprobar lleva la propuesta a una decisión que tú revisas y registras. El
+        agente no ejecuta nada.
       </p>
       {mode && (
         <ReasonForm

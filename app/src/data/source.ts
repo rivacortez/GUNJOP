@@ -31,7 +31,8 @@ export const payload: { app: unknown; kpis: unknown; demo: unknown } = {
 /** Base URL of the API, or "" when the build is bundled-only. */
 export const API_URL: string = (import.meta.env.VITE_API_URL ?? "").trim();
 
-export const FETCH_TIMEOUT_MS = 8000;
+/** A cold live load queries the source DB through the SSH tunnel (~9 s), so 8 s was too short. */
+export const FETCH_TIMEOUT_MS = 30_000;
 
 let started: Promise<DataSource> | null = null;
 export function initData(): Promise<DataSource> {

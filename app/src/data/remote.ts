@@ -134,12 +134,10 @@ export async function fetchData(
   opts: { fetchFn?: FetchFn; timeoutMs?: number } = {},
 ): Promise<RemoteData> {
   const base = apiBase(url);
-  // A cold live load queries the source DB through the SSH tunnel (~9 s); 8 s was too short.
-  const o = { timeoutMs: 30_000, ...opts };
   const [a, k, d] = await Promise.all([
-    getJson(base, "/data/app", o),
-    getJson(base, "/data/kpis", o),
-    getJson(base, "/data/demo-loop", o),
+    getJson(base, "/data/app", opts),
+    getJson(base, "/data/kpis", opts),
+    getJson(base, "/data/demo-loop", opts),
   ]);
   const app = stripMeta(a);
   const kpis = stripMeta(k);

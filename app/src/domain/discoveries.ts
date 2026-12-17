@@ -506,6 +506,14 @@ export function firstAction(text: string): string {
   return head ? `${head}.` : text;
 }
 
+/** What follows the first clause, capitalised: the "how" under the one-line action. */
+export function restOfAction(text: string): string {
+  const m = /[:.;](?=\s|$)/.exec(text);
+  if (!m) return "";
+  const rest = text.slice(m.index + 1).trim();
+  return rest ? rest.charAt(0).toUpperCase() + rest.slice(1) : "";
+}
+
 export const CERTAINTY_LEVEL: Record<DiscoveryCertainty, 1 | 2 | 3> = {
   alta: 3,
   media: 2,
