@@ -85,6 +85,8 @@ Método completo: [docs/metodologia.md](docs/metodologia.md).
 - **Agente de descubrimientos** (OpenAI, solo en local): toda cifra sale de 12 herramientas Python, un Evidence Gate determinístico decide qué se muestra y un humano aprueba o descarta. «Pregúntale al agente» responde con guardrails (límites de uso, solo lectura, citas verificadas). Probado en vivo el 17 dic 2026. Detalle: [docs/agente.md](docs/agente.md).
 - **Verificación desde la base en vivo** (`GET /verify`), de solo lectura. Arquitectura: [docs/arquitectura.md](docs/arquitectura.md).
 
+![Arquitectura integral de brecha.: del dato operacional a la decisión](docs/img/05-arquitectura-referencia.png)
+
 ## 6. Cómo ejecutarlo
 
 ```bash
