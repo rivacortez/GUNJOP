@@ -1,0 +1,31 @@
+{
+  "name": "brecha",
+  "private": true,
+  "version": "1.0.0",
+  "type": "module",
+  "scripts": {
+    "data": "python -I ../analysis/build_app_data.py && python -I ../analysis/verify.py --csv ../data/raw/ciclos.csv --telemetry ../data/derived/telemetry_kpis.json --label \"Línea base · 15 ago – 15 set 2026\" --out src/data/kpis_baseline.json",
+    "dev": "vite",
+    "typecheck": "tsc -b",
+    "build": "tsc -b && vite build",
+    "lint": "oxlint --deny-warnings src",
+    "demo": "node --experimental-strip-types --no-warnings scripts/build_demo.mts ../data/raw/ciclos.csv src/data/demo_loop.json",
+    "parity": "python -I ../analysis/parity_test.py",
+    "preview": "vite preview",
+    "roundtrip": "node --experimental-strip-types scripts/check_roundtrip.mts ../data/raw/ciclos.csv src/data/kpis_baseline.json",
+    "test": "node --experimental-strip-types --no-warnings --test tests/repo.test.ts"
+  },
+  "dependencies": {
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "oxlint": "^1.97.0",
+    "typescript": "~7.0.2",
+    "vite": "^8.4.3"
+  }
+}
