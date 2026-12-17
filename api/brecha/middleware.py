@@ -1,17 +1,16 @@
-"""Pure ASGI middlewares: security headers, body size limit, write rate limit, error guard."""
+"""Pure ASGI middlewares: read-only guard, loopback guard, security headers, error guard."""
 
 import json
 import logging
-import time
-from collections import deque
 from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
 log = logging.getLogger("brecha")
 
-WRITE_METHODS = frozenset({"POST", "PUT", "PATCH", "DELETE"})
+READ_METHODS = frozenset({"GET", "HEAD", "OPTIONS"})
 DOC_PATHS = ("/docs", "/redoc", "/openapi.json")
+LOOPBACK = frozenset({"127.0.0.1", "::1", "::ffff:127.0.0.1", "localhost", "testclient"})
 
 
 async def _send_json(
@@ -26,13 +25,44 @@ async def _send_json(
         (b"content-length", str(len(payload)).encode()),
     ]
     await send(
-        {
-            "type": "http.response.start",
-            "status": status,
-            "headers": headers + (extra or []),
-        }
+        {"type": "http.response.start", "status": status, "headers": headers + (extra or [])}
     )
     await send({"type": "http.response.body", "body": payload})
+
+
+class ReadOnlyMiddleware:
+    """Any method other than GET, HEAD or OPTIONS is answered 405, before routing."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http" and scope["method"] not in READ_METHODS:
+            await _send_json(
+                send,
+                405,
+                {"detail": "This API is read-only: only GET, HEAD and OPTIONS are accepted"},
+                [(b"allow", b"GET, HEAD, OPTIONS")],
+            )
+            return
+        await self.app(scope, receive, send)
+
+
+class LoopbackOnlyMiddleware:
+    """Live mode: refuse any client that is not on this machine (defence in depth next to
+    binding uvicorn to 127.0.0.1)."""
+
+    def __init__(self, app: ASGIApp) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if scope["type"] == "http":
+            client = scope.get("client")
+            host = client[0] if client else ""
+            if host not in LOOPBACK:
+                await _send_json(send, 403, {"detail": "Live mode only answers local clients"})
+                return
+        await self.app(scope, receive, send)
 
 
 class SecurityHeadersMiddleware:
@@ -68,114 +98,6 @@ class SecurityHeadersMiddleware:
         await self.app(scope, receive, send_wrapper)
 
 
-class BodyTooLargeError(Exception):
-    pass
-
-
-class BodyLimitMiddleware:
-    def __init__(self, app: ASGIApp, max_bytes: int) -> None:
-        self.app = app
-        self.max_bytes = max_bytes
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http":
-            await self.app(scope, receive, send)
-            return
-        for name, value in scope["headers"]:
-            if name == b"content-length":
-                try:
-                    too_big = int(value) > self.max_bytes
-                except ValueError:
-                    too_big = True
-                if too_big:
-                    await _send_json(send, 413, {"detail": "Request body too large"})
-                    return
-        received = 0
-        exceeded = False
-        responded = False
-
-        async def counting_receive() -> Message:
-            nonlocal received, exceeded
-            message = await receive()
-            if message["type"] == "http.request":
-                received += len(message.get("body", b""))
-                if received > self.max_bytes:
-                    exceeded = True
-                    # Frameworks may wrap this error (e.g. into a 400); the
-                    # response is replaced with a 413 in guarded_send below.
-                    raise BodyTooLargeError
-            return message
-
-        async def guarded_send(message: Message) -> None:
-            nonlocal responded
-            if exceeded:
-                if not responded:
-                    responded = True
-                    await _send_json(send, 413, {"detail": "Request body too large"})
-                return
-            await send(message)
-
-        try:
-            await self.app(scope, counting_receive, guarded_send)
-        except BodyTooLargeError:
-            if not responded:
-                await _send_json(send, 413, {"detail": "Request body too large"})
-
-
-def client_ip(scope: Scope, trusted_hops: int) -> str:
-    """Client address. Behind `trusted_hops` proxies, take the entry that the
-    nearest trusted proxy appended to X-Forwarded-For (anything left of it is
-    client-controlled and ignored)."""
-    if trusted_hops > 0:
-        for name, value in scope["headers"]:
-            if name == b"x-forwarded-for":
-                parts = [p.strip() for p in value.decode("latin-1").split(",") if p.strip()]
-                if len(parts) >= trusted_hops:
-                    return str(parts[-trusted_hops])
-    client = scope.get("client")
-    return str(client[0]) if client else "unknown"
-
-
-class RateLimitMiddleware:
-    """Sliding-window limiter per IP for write methods. In-memory and per process:
-    adequate for a single free instance, not for a scaled-out deployment."""
-
-    def __init__(self, app: ASGIApp, limit: int, window: int, trusted_hops: int) -> None:
-        self.app = app
-        self.limit = limit
-        self.window = window
-        self.trusted_hops = trusted_hops
-        self.hits: dict[str, deque[float]] = {}
-
-    def _allow(self, ip: str) -> int:
-        """Return 0 if allowed, else seconds to wait."""
-        now = time.monotonic()
-        if len(self.hits) > 10_000:
-            self.hits = {k: v for k, v in self.hits.items() if v and now - v[-1] < self.window}
-        q = self.hits.setdefault(ip, deque())
-        while q and now - q[0] >= self.window:
-            q.popleft()
-        if len(q) >= self.limit:
-            return max(1, int(self.window - (now - q[0])) + 1)
-        q.append(now)
-        return 0
-
-    async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
-        if scope["type"] != "http" or scope["method"] not in WRITE_METHODS:
-            await self.app(scope, receive, send)
-            return
-        wait = self._allow(client_ip(scope, self.trusted_hops))
-        if wait:
-            await _send_json(
-                send,
-                429,
-                {"detail": "Too many requests"},
-                [(b"retry-after", str(wait).encode())],
-            )
-            return
-        await self.app(scope, receive, send)
-
-
 class ErrorGuardMiddleware:
     """Last line of defense: log server-side, answer with a generic body (no traceback)."""
 
@@ -196,8 +118,6 @@ class ErrorGuardMiddleware:
 
         try:
             await self.app(scope, receive, tracking_send)
-        except BodyTooLargeError:
-            raise
         except Exception:
             log.exception("unhandled error on %s %s", scope["method"], scope["path"])
             if not started:

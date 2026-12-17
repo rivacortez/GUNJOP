@@ -2,7 +2,7 @@
   "openapi": "3.1.0",
   "info": {
     "title": "Brecha API",
-    "description": "Backend for Brecha: decisions, actions, interventions, verification summaries and learning per case. Raw cycle rows are never accepted.",
+    "description": "Read-only backend for Brecha. It serves aggregates computed live from the challenge's source database (SOURCE_MODE=live) or from a stored snapshot (SOURCE_MODE=snapshot, the default). Operator names, GPS coordinates and row-level records are never returned.",
     "version": "1.0.0"
   },
   "paths": {
@@ -12,7 +12,7 @@
           "health"
         ],
         "summary": "Health",
-        "description": "Liveness plus DB connectivity.\n\nAlways 200 while the process serves requests (so a Postgres hiccup on the free\nplan does not make Render restart a healthy web service); the `db` field says\nwhether the database answered. `?strict=true` returns 503 when it did not.",
+        "description": "Liveness, mode and (live mode) whether the source database answers.\n\nAlways 200 while the process serves requests; `source.reachable` is null in snapshot\nmode. `?strict=true` returns 503 when the live source is not reachable.",
         "operationId": "health_api_v1_health_get",
         "parameters": [
           {
@@ -34,6 +34,312 @@
                 "schema": {
                   "$ref": "#/components/schemas/HealthOut"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/data/app": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Aggregates shown by the app (app-data.json + meta)",
+        "operationId": "data_app_api_v1_data_app_get",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Recompute now. Honoured at most once per REFRESH_MIN_INTERVAL_S (60 s).",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "Recompute now. Honoured at most once per REFRESH_MIN_INTERVAL_S (60 s)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/data/kpis": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "KPI baseline (kpis_baseline.json + meta)",
+        "operationId": "data_kpis_api_v1_data_kpis_get",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Recompute now. Honoured at most once per REFRESH_MIN_INTERVAL_S (60 s).",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "Recompute now. Honoured at most once per REFRESH_MIN_INTERVAL_S (60 s)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/data/demo-loop": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Retrospective before/after demo (demo_loop.json + meta)",
+        "operationId": "data_demo_loop_api_v1_data_demo_loop_get",
+        "parameters": [
+          {
+            "name": "refresh",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "description": "Recompute now. Honoured at most once per REFRESH_MIN_INTERVAL_S (60 s).",
+              "default": false,
+              "title": "Refresh"
+            },
+            "description": "Recompute now. Honoured at most once per REFRESH_MIN_INTERVAL_S (60 s)."
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/verify": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Before/after verdict for one KPI (same method as analysis/verify.py)",
+        "description": "Seeded cluster bootstrap (B=2000, seed 20261217), five verdicts and comparability checks. Live mode computes any period. Snapshot mode only answers the stored retrospective windows (see /verify/windows); other periods answer 409.",
+        "operationId": "verify_api_v1_verify_get",
+        "parameters": [
+          {
+            "name": "kpi",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "enum": [
+                "register_gap_pct",
+                "relevo_return_min",
+                "pct_over_120",
+                "hygiene_share_pct"
+              ],
+              "type": "string",
+              "title": "Kpi"
+            }
+          },
+          {
+            "name": "base_start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Base Start"
+            }
+          },
+          {
+            "name": "base_end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "Base End"
+            }
+          },
+          {
+            "name": "new_start",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "New Start"
+            }
+          },
+          {
+            "name": "new_end",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "format": "date",
+              "title": "New End"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/verify/windows": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "Periods the snapshot can verify (empty in live mode: any period is allowed)",
+        "operationId": "verify_windows_api_v1_verify_windows_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/VerifyWindow"
+                  },
+                  "type": "array",
+                  "title": "Response Verify Windows Api V1 Verify Windows Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/datasets": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "List Datasets",
+        "operationId": "list_datasets_api_v1_datasets_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/DatasetInfo"
+                  },
+                  "type": "array",
+                  "title": "Response List Datasets Api V1 Datasets Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/datasets/{name}": {
+      "get": {
+        "tags": [
+          "datasets"
+        ],
+        "summary": "Get Dataset",
+        "operationId": "get_dataset_api_v1_datasets__name__get",
+        "parameters": [
+          {
+            "name": "name",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -115,1417 +421,10 @@
           }
         }
       }
-    },
-    "/api/v1/decisions": {
-      "get": {
-        "tags": [
-          "decisions"
-        ],
-        "summary": "List Decisions",
-        "operationId": "list_decisions_api_v1_decisions_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DecisionOut"
-                  },
-                  "type": "array",
-                  "title": "Response List Decisions Api V1 Decisions Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/decisions/{case_id}": {
-      "get": {
-        "tags": [
-          "decisions"
-        ],
-        "summary": "Get Decision",
-        "operationId": "get_decision_api_v1_decisions__case_id__get",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CaseId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DecisionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "decisions"
-        ],
-        "summary": "Set Decision",
-        "description": "Replace the current decision for a case and append an audit entry.",
-        "operationId": "set_decision_api_v1_decisions__case_id__put",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CaseId"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DecisionIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DecisionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/decision-log": {
-      "get": {
-        "tags": [
-          "decision-log"
-        ],
-        "summary": "List Log",
-        "description": "Newest first.",
-        "operationId": "list_log_api_v1_decision_log_get",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/CaseId"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Case Id"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "default": 100,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/LogEntryOut"
-                  },
-                  "title": "Response List Log Api V1 Decision Log Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "decision-log"
-        ],
-        "summary": "Append Log",
-        "operationId": "append_log_api_v1_decision_log_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LogEntryIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LogEntryOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/actions": {
-      "get": {
-        "tags": [
-          "actions"
-        ],
-        "summary": "List Actions",
-        "operationId": "list_actions_api_v1_actions_get",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/CaseId"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Case Id"
-            }
-          },
-          {
-            "name": "state",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/ActionState"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "State"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "default": 500,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/ActionOut"
-                  },
-                  "title": "Response List Actions Api V1 Actions Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "actions"
-        ],
-        "summary": "Create Action",
-        "operationId": "create_action_api_v1_actions_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ActionIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/actions/{action_id}": {
-      "get": {
-        "tags": [
-          "actions"
-        ],
-        "summary": "Get Action",
-        "operationId": "get_action_api_v1_actions__action_id__get",
-        "parameters": [
-          {
-            "name": "action_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Action Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "patch": {
-        "tags": [
-          "actions"
-        ],
-        "summary": "Update Action",
-        "operationId": "update_action_api_v1_actions__action_id__patch",
-        "parameters": [
-          {
-            "name": "action_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Action Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ActionPatch"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ActionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "actions"
-        ],
-        "summary": "Delete Action",
-        "operationId": "delete_action_api_v1_actions__action_id__delete",
-        "parameters": [
-          {
-            "name": "action_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Action Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/interventions": {
-      "get": {
-        "tags": [
-          "interventions"
-        ],
-        "summary": "List Interventions",
-        "operationId": "list_interventions_api_v1_interventions_get",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/CaseId"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Case Id"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "default": 500,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/InterventionOut"
-                  },
-                  "title": "Response List Interventions Api V1 Interventions Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "interventions"
-        ],
-        "summary": "Create Intervention",
-        "operationId": "create_intervention_api_v1_interventions_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InterventionIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InterventionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/interventions/{item_id}": {
-      "get": {
-        "tags": [
-          "interventions"
-        ],
-        "summary": "Get Intervention",
-        "operationId": "get_intervention_api_v1_interventions__item_id__get",
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Item Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InterventionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "interventions"
-        ],
-        "summary": "Replace Intervention",
-        "operationId": "replace_intervention_api_v1_interventions__item_id__put",
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Item Id"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/InterventionIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/InterventionOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "interventions"
-        ],
-        "summary": "Delete Intervention",
-        "operationId": "delete_intervention_api_v1_interventions__item_id__delete",
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Item Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/verifications": {
-      "get": {
-        "tags": [
-          "verifications"
-        ],
-        "summary": "List Verifications",
-        "operationId": "list_verifications_api_v1_verifications_get",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "$ref": "#/components/schemas/CaseId"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "Case Id"
-            }
-          },
-          {
-            "name": "limit",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "maximum": 500,
-              "minimum": 1,
-              "default": 100,
-              "title": "Limit"
-            }
-          },
-          {
-            "name": "offset",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "integer",
-              "minimum": 0,
-              "default": 0,
-              "title": "Offset"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "array",
-                  "items": {
-                    "$ref": "#/components/schemas/VerificationOut"
-                  },
-                  "title": "Response List Verifications Api V1 Verifications Get"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "post": {
-        "tags": [
-          "verifications"
-        ],
-        "summary": "Create Verification",
-        "operationId": "create_verification_api_v1_verifications_post",
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/VerificationIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "201": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VerificationOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/verifications/{item_id}": {
-      "get": {
-        "tags": [
-          "verifications"
-        ],
-        "summary": "Get Verification",
-        "operationId": "get_verification_api_v1_verifications__item_id__get",
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Item Id"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/VerificationOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "verifications"
-        ],
-        "summary": "Delete Verification",
-        "operationId": "delete_verification_api_v1_verifications__item_id__delete",
-        "parameters": [
-          {
-            "name": "item_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Item Id"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/learning": {
-      "get": {
-        "tags": [
-          "learning"
-        ],
-        "summary": "List Learning",
-        "operationId": "list_learning_api_v1_learning_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/LearningOut"
-                  },
-                  "type": "array",
-                  "title": "Response List Learning Api V1 Learning Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/learning/{case_id}": {
-      "get": {
-        "tags": [
-          "learning"
-        ],
-        "summary": "Get Learning",
-        "operationId": "get_learning_api_v1_learning__case_id__get",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CaseId"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LearningOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "put": {
-        "tags": [
-          "learning"
-        ],
-        "summary": "Set Learning",
-        "operationId": "set_learning_api_v1_learning__case_id__put",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CaseId"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/LearningIn"
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/LearningOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      },
-      "delete": {
-        "tags": [
-          "learning"
-        ],
-        "summary": "Clear Learning",
-        "operationId": "clear_learning_api_v1_learning__case_id__delete",
-        "parameters": [
-          {
-            "name": "case_id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "$ref": "#/components/schemas/CaseId"
-            }
-          }
-        ],
-        "responses": {
-          "204": {
-            "description": "Successful Response"
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/datasets": {
-      "get": {
-        "tags": [
-          "datasets"
-        ],
-        "summary": "List Datasets",
-        "operationId": "list_datasets_api_v1_datasets_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "items": {
-                    "$ref": "#/components/schemas/DatasetInfo"
-                  },
-                  "type": "array",
-                  "title": "Response List Datasets Api V1 Datasets Get"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/datasets/{name}": {
-      "get": {
-        "tags": [
-          "datasets"
-        ],
-        "summary": "Get Dataset",
-        "operationId": "get_dataset_api_v1_datasets__name__get",
-        "parameters": [
-          {
-            "name": "name",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string",
-              "title": "Name"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/api/v1/admin/reset-demo": {
-      "post": {
-        "tags": [
-          "admin"
-        ],
-        "summary": "Reset Demo State",
-        "operationId": "reset_demo_state_api_v1_admin_reset_demo_post",
-        "parameters": [
-          {
-            "name": "x-admin-token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "anyOf": [
-                {
-                  "type": "string"
-                },
-                {
-                  "type": "null"
-                }
-              ],
-              "title": "X-Admin-Token"
-            }
-          }
-        ],
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ResetOut"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
     }
   },
   "components": {
     "schemas": {
-      "ActionIn": {
-        "properties": {
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "title": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "Title"
-          },
-          "owner_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ActionState",
-            "default": "pendiente"
-          },
-          "due_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due Date"
-          },
-          "notes": {
-            "type": "string",
-            "maxLength": 2000,
-            "title": "Notes",
-            "default": ""
-          },
-          "kpi_id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/KpiId"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "origin": {
-            "$ref": "#/components/schemas/ActionOrigin",
-            "default": "manual"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "case_id",
-          "title",
-          "owner_role"
-        ],
-        "title": "ActionIn"
-      },
-      "ActionOrigin": {
-        "type": "string",
-        "enum": [
-          "sugerida",
-          "manual"
-        ],
-        "title": "ActionOrigin"
-      },
-      "ActionOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "title": {
-            "type": "string",
-            "title": "Title"
-          },
-          "owner_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "state": {
-            "$ref": "#/components/schemas/ActionState"
-          },
-          "due_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due Date"
-          },
-          "notes": {
-            "type": "string",
-            "title": "Notes"
-          },
-          "kpi_id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/KpiId"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "origin": {
-            "$ref": "#/components/schemas/ActionOrigin"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "case_id",
-          "title",
-          "owner_role",
-          "state",
-          "due_date",
-          "notes",
-          "kpi_id",
-          "origin",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "ActionOut"
-      },
-      "ActionPatch": {
-        "properties": {
-          "title": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 300,
-                "minLength": 1
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Title"
-          },
-          "owner_role": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Role"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "state": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/ActionState"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "due_date": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Due Date"
-          },
-          "notes": {
-            "anyOf": [
-              {
-                "type": "string",
-                "maxLength": 2000
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Notes"
-          },
-          "kpi_id": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/KpiId"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "title": "ActionPatch",
-        "description": "Partial update. `case_id` and `origin` are immutable."
-      },
-      "ActionState": {
-        "type": "string",
-        "enum": [
-          "pendiente",
-          "en curso",
-          "hecho",
-          "verificado"
-        ],
-        "title": "ActionState"
-      },
       "CaseId": {
         "type": "string",
         "enum": [
@@ -1612,39 +511,6 @@
         ],
         "title": "Certainty"
       },
-      "ComparabilityCheck": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "maxLength": 60,
-            "pattern": "^[a-z0-9_.-]+$",
-            "title": "Id"
-          },
-          "label": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Label"
-          },
-          "passed": {
-            "type": "boolean",
-            "title": "Passed"
-          },
-          "detail": {
-            "type": "string",
-            "maxLength": 300,
-            "title": "Detail",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "id",
-          "label",
-          "passed"
-        ],
-        "title": "ComparabilityCheck"
-      },
       "DatasetInfo": {
         "properties": {
           "name": {
@@ -1663,83 +529,6 @@
         ],
         "title": "DatasetInfo"
       },
-      "DecisionIn": {
-        "properties": {
-          "status": {
-            "$ref": "#/components/schemas/DecisionStatus"
-          },
-          "justification": {
-            "type": "string",
-            "maxLength": 2000,
-            "title": "Justification",
-            "default": ""
-          },
-          "author_role": {
-            "$ref": "#/components/schemas/Role"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "status",
-          "author_role"
-        ],
-        "title": "DecisionIn"
-      },
-      "DecisionOut": {
-        "properties": {
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "status": {
-            "$ref": "#/components/schemas/DecisionStatus"
-          },
-          "justification": {
-            "type": "string",
-            "title": "Justification"
-          },
-          "author_role": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Role"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "case_id",
-          "status",
-          "justification",
-          "author_role",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "DecisionOut"
-      },
-      "DecisionStatus": {
-        "type": "string",
-        "enum": [
-          "pendiente",
-          "aprobada",
-          "diferida",
-          "rechazada"
-        ],
-        "title": "DecisionStatus"
-      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -1757,11 +546,22 @@
         "properties": {
           "status": {
             "type": "string",
+            "enum": [
+              "ok",
+              "degraded"
+            ],
             "title": "Status"
           },
-          "db": {
+          "mode": {
             "type": "string",
-            "title": "Db"
+            "enum": [
+              "live",
+              "snapshot"
+            ],
+            "title": "Mode"
+          },
+          "source": {
+            "$ref": "#/components/schemas/SourceStatus"
           },
           "version": {
             "type": "string",
@@ -1776,169 +576,12 @@
         "type": "object",
         "required": [
           "status",
-          "db",
+          "mode",
+          "source",
           "version",
           "time"
         ],
         "title": "HealthOut"
-      },
-      "InterventionIn": {
-        "properties": {
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "owner_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "reduction_pct": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 100.0,
-                "minimum": 0.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reduction Pct"
-          },
-          "target": {
-            "type": "string",
-            "maxLength": 200,
-            "title": "Target",
-            "default": ""
-          },
-          "pilot_conditions": {
-            "type": "string",
-            "maxLength": 2000,
-            "title": "Pilot Conditions",
-            "default": ""
-          },
-          "free_text": {
-            "type": "string",
-            "maxLength": 2000,
-            "title": "Free Text",
-            "default": ""
-          },
-          "window_start": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Window Start"
-          },
-          "window_end": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Window End"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "case_id",
-          "owner_role"
-        ],
-        "title": "InterventionIn"
-      },
-      "InterventionOut": {
-        "properties": {
-          "id": {
-            "type": "string",
-            "title": "Id"
-          },
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "owner_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "reduction_pct": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Reduction Pct"
-          },
-          "target": {
-            "type": "string",
-            "title": "Target"
-          },
-          "pilot_conditions": {
-            "type": "string",
-            "title": "Pilot Conditions"
-          },
-          "free_text": {
-            "type": "string",
-            "title": "Free Text"
-          },
-          "window_start": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Window Start"
-          },
-          "window_end": {
-            "anyOf": [
-              {
-                "type": "string",
-                "format": "date"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Window End"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "case_id",
-          "owner_role",
-          "reduction_pct",
-          "target",
-          "pilot_conditions",
-          "free_text",
-          "window_start",
-          "window_end",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "InterventionOut"
       },
       "KpiId": {
         "type": "string",
@@ -1957,224 +600,6 @@
         ],
         "title": "KpiId"
       },
-      "LearningIn": {
-        "properties": {
-          "outcome": {
-            "$ref": "#/components/schemas/LearningOutcome"
-          },
-          "rationale": {
-            "type": "string",
-            "maxLength": 2000,
-            "minLength": 1,
-            "title": "Rationale"
-          },
-          "author_role": {
-            "$ref": "#/components/schemas/Role"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "outcome",
-          "rationale",
-          "author_role"
-        ],
-        "title": "LearningIn"
-      },
-      "LearningOut": {
-        "properties": {
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "outcome": {
-            "$ref": "#/components/schemas/LearningOutcome"
-          },
-          "rationale": {
-            "type": "string",
-            "title": "Rationale"
-          },
-          "author_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          },
-          "updated_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Updated At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "case_id",
-          "outcome",
-          "rationale",
-          "author_role",
-          "created_at",
-          "updated_at"
-        ],
-        "title": "LearningOut"
-      },
-      "LearningOutcome": {
-        "type": "string",
-        "enum": [
-          "mantener",
-          "modificar",
-          "descartar"
-        ],
-        "title": "LearningOutcome"
-      },
-      "LogEntryIn": {
-        "properties": {
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "stage": {
-            "$ref": "#/components/schemas/Stage"
-          },
-          "actor_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "what": {
-            "type": "string",
-            "maxLength": 300,
-            "minLength": 1,
-            "title": "What"
-          },
-          "why": {
-            "type": "string",
-            "maxLength": 2000,
-            "title": "Why",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "case_id",
-          "stage",
-          "actor_role",
-          "what"
-        ],
-        "title": "LogEntryIn"
-      },
-      "LogEntryOut": {
-        "properties": {
-          "id": {
-            "type": "integer",
-            "title": "Id"
-          },
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "stage": {
-            "$ref": "#/components/schemas/Stage"
-          },
-          "actor_role": {
-            "anyOf": [
-              {
-                "$ref": "#/components/schemas/Role"
-              },
-              {
-                "type": "null"
-              }
-            ]
-          },
-          "what": {
-            "type": "string",
-            "title": "What"
-          },
-          "why": {
-            "type": "string",
-            "title": "Why"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
-          }
-        },
-        "type": "object",
-        "required": [
-          "id",
-          "case_id",
-          "stage",
-          "actor_role",
-          "what",
-          "why",
-          "created_at"
-        ],
-        "title": "LogEntryOut"
-      },
-      "Period": {
-        "properties": {
-          "start": {
-            "type": "string",
-            "format": "date",
-            "title": "Start"
-          },
-          "end": {
-            "type": "string",
-            "format": "date",
-            "title": "End"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "start",
-          "end"
-        ],
-        "title": "Period"
-      },
-      "PeriodStats": {
-        "properties": {
-          "period": {
-            "$ref": "#/components/schemas/Period"
-          },
-          "n": {
-            "type": "integer",
-            "maximum": 100000000.0,
-            "minimum": 0.0,
-            "title": "N"
-          },
-          "clusters": {
-            "type": "integer",
-            "maximum": 100000000.0,
-            "minimum": 0.0,
-            "title": "Clusters"
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "period",
-          "n",
-          "clusters"
-        ],
-        "title": "PeriodStats"
-      },
-      "ResetOut": {
-        "properties": {
-          "status": {
-            "type": "string",
-            "title": "Status"
-          },
-          "seeded_actions": {
-            "type": "integer",
-            "title": "Seeded Actions"
-          }
-        },
-        "type": "object",
-        "required": [
-          "status",
-          "seeded_actions"
-        ],
-        "title": "ResetOut"
-      },
       "Role": {
         "type": "string",
         "enum": [
@@ -2188,18 +613,25 @@
         ],
         "title": "Role"
       },
-      "Stage": {
-        "type": "string",
-        "enum": [
-          "descubrimiento",
-          "demostracion",
-          "decision",
-          "intervencion",
-          "medicion",
-          "aprendizaje"
+      "SourceStatus": {
+        "properties": {
+          "reachable": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reachable"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reachable"
         ],
-        "title": "Stage",
-        "description": "Stages of the closed loop (Descubrir ... Aprender)."
+        "title": "SourceStatus"
       },
       "SuggestedAction": {
         "properties": {
@@ -2268,207 +700,38 @@
         ],
         "title": "ValidationError"
       },
-      "Verdict": {
-        "type": "string",
-        "enum": [
-          "mejora significativa",
-          "empeoramiento significativo",
-          "sin diferencia significativa",
-          "datos insuficientes",
-          "condiciones no comparables"
-        ],
-        "title": "Verdict"
-      },
-      "VerificationIn": {
+      "VerifyWindow": {
         "properties": {
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "kpi_id": {
-            "$ref": "#/components/schemas/KpiId"
-          },
-          "author_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "baseline": {
-            "$ref": "#/components/schemas/PeriodStats"
-          },
-          "new": {
-            "$ref": "#/components/schemas/PeriodStats"
-          },
-          "effect": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000000000000.0,
-                "minimum": -1000000000000.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Effect"
-          },
-          "ci_low": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000000000000.0,
-                "minimum": -1000000000000.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ci Low"
-          },
-          "ci_high": {
-            "anyOf": [
-              {
-                "type": "number",
-                "maximum": 1000000000000.0,
-                "minimum": -1000000000000.0
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ci High"
-          },
-          "unit": {
+          "kpi": {
             "type": "string",
-            "maxLength": 24,
-            "title": "Unit",
-            "default": ""
+            "title": "Kpi"
           },
-          "verdict": {
-            "$ref": "#/components/schemas/Verdict"
-          },
-          "checks": {
-            "items": {
-              "$ref": "#/components/schemas/ComparabilityCheck"
-            },
-            "type": "array",
-            "maxItems": 20,
-            "title": "Checks",
-            "default": []
-          },
-          "notes": {
+          "base_start": {
             "type": "string",
-            "maxLength": 1000,
-            "title": "Notes",
-            "default": ""
-          }
-        },
-        "additionalProperties": false,
-        "type": "object",
-        "required": [
-          "case_id",
-          "kpi_id",
-          "author_role",
-          "baseline",
-          "new",
-          "verdict"
-        ],
-        "title": "VerificationIn",
-        "description": "Summary of one comparison. Row-level fields are rejected by `extra=forbid`,\nstring lengths are capped, and the request body is size-limited."
-      },
-      "VerificationOut": {
-        "properties": {
-          "id": {
+            "title": "Base Start"
+          },
+          "base_end": {
             "type": "string",
-            "title": "Id"
+            "title": "Base End"
           },
-          "case_id": {
-            "$ref": "#/components/schemas/CaseId"
-          },
-          "kpi_id": {
-            "$ref": "#/components/schemas/KpiId"
-          },
-          "author_role": {
-            "$ref": "#/components/schemas/Role"
-          },
-          "baseline": {
-            "$ref": "#/components/schemas/PeriodStats"
-          },
-          "new": {
-            "$ref": "#/components/schemas/PeriodStats"
-          },
-          "effect": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Effect"
-          },
-          "ci_low": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ci Low"
-          },
-          "ci_high": {
-            "anyOf": [
-              {
-                "type": "number"
-              },
-              {
-                "type": "null"
-              }
-            ],
-            "title": "Ci High"
-          },
-          "unit": {
+          "new_start": {
             "type": "string",
-            "title": "Unit"
+            "title": "New Start"
           },
-          "verdict": {
-            "$ref": "#/components/schemas/Verdict"
-          },
-          "checks": {
-            "items": {
-              "$ref": "#/components/schemas/ComparabilityCheck"
-            },
-            "type": "array",
-            "title": "Checks"
-          },
-          "notes": {
+          "new_end": {
             "type": "string",
-            "title": "Notes"
-          },
-          "created_at": {
-            "type": "string",
-            "format": "date-time",
-            "title": "Created At"
+            "title": "New End"
           }
         },
         "type": "object",
         "required": [
-          "id",
-          "case_id",
-          "kpi_id",
-          "author_role",
-          "baseline",
-          "new",
-          "effect",
-          "ci_low",
-          "ci_high",
-          "unit",
-          "verdict",
-          "checks",
-          "notes",
-          "created_at"
+          "kpi",
+          "base_start",
+          "base_end",
+          "new_start",
+          "new_end"
         ],
-        "title": "VerificationOut"
+        "title": "VerifyWindow"
       }
     }
   }

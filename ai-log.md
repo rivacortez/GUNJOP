@@ -122,3 +122,19 @@ AI-assisted build of `app/` ("brecha."), a static Vite + React + TypeScript app.
   - A traversal test case (`app-data.json/..`) was normalised by the HTTP client into a list request. It was replaced with the encoded form, which reaches the server.
   - Docker was not running, so the Postgres path was verified with an embedded Postgres (migration, trigger, TRUNCATE reset, reboot), not with compose.
 - Enum values follow the task (`en curso`, `aprobada`, `diferida`), which differ from the frontend's current `en_curso` and `aprobar/postergar/rechazar`; the future `ApiRepository` must map them.
+
+## Backend read-only
+
+- Rebuilt `api/` as a read-only service. The frontend can only query; the API has no write route, no database of its own, no Alembic and no seed. Any method other than GET, HEAD or OPTIONS answers 405 in a middleware.
+- Source modes (`SOURCE_MODE`):
+  - `snapshot` (default) serves the stored JSON.
+  - `live` computes the same payloads from the challenge's Postgres through an SSH tunnel the user opens by hand. The DSN has no password (libpq reads pgpass; a DSN that carries one is refused). Connections are read-only, with a statement timeout and `application_name=brecha-readonly`, in a pool of at most 2.
+- One computation path: `analysis/01-03` + `build_app_data.py` and `verify.py` were ported to pure functions in `api/brecha/analytics/`. Live mode runs 4 aggregate queries (`sql/01..03` adapted) and never pulls raw telemetry. The operator column is reduced to a boolean in SQL.
+- Verification of the port: a test runs the ORIGINAL `sql/` + `analysis/` pipeline on a synthetic Postgres and requires the API to produce identical app-data, KPIs and before/after verdicts. It passes. Not rewired: `analysis/*.py` still run on their own (stdlib scripts outside the deployed `api/` folder).
+- `/verify` reuses the bootstrap method of `verify.py` (B=2000, seed 20261217). In snapshot mode it only answers the stored retrospective windows (the repo holds no row-level data); other periods need live mode. The retrospective result is reproduced: relevo 21.34 -> 26.32 min, "Empeoramiento significativo".
+- Privacy guard: no response may contain operator names, x/y coordinates or per-cycle rows. A test seeds a synthetic Postgres with `OPERADOR_SINTETICO_n` names and checks every endpoint. The real source was not touched while building.
+- `relevo_return_min` target is 18.48 min (22.8 - 0.25 x (22.8 - 5.5)), shared with the app, instead of 10.
+- Gotchas:
+  - FastAPI's `@router.get` does not answer HEAD (405 from routing).
+  - Pydantic validation errors echo the input, so DSN checks live outside the settings validators to avoid printing a DSN.
+  - The first version of the cleanup could not delete the retired write-API files; they are excluded from ruff/mypy until removed.

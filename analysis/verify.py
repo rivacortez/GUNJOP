@@ -93,7 +93,7 @@ CATALOGUE = {
     },
     "relevo_return_min": {
         "case": "relevo",
-        "target": 10.0,
+        "target": 18.48,
         "direction": "max",
         "unit": "min",
         "requires": "ciclos",

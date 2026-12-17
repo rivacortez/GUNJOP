@@ -10,7 +10,7 @@ sys.path.insert(0, str(ROOT))
 from brecha.config import Settings  # noqa: E402
 from brecha.main import create_app  # noqa: E402
 
-app = create_app(Settings(database_url="sqlite:///:memory:", enable_docs=True))
+app = create_app(Settings(source_mode="snapshot", enable_docs=True))
 spec = app.openapi()
 (ROOT / "openapi.json").write_text(
     json.dumps(spec, indent=2, ensure_ascii=False) + "\n", encoding="utf-8"

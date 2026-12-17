@@ -1,55 +1,70 @@
-"""Configuration, read only from environment variables."""
+"""Configuration, read only from environment variables. No secrets are stored here."""
 
+import re
 from functools import lru_cache
 from pathlib import Path
+from typing import Literal
 
-from pydantic import Field, field_validator
+from pydantic import Field
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parent.parent
 DEFAULT_ALLOWED_DATASETS = "app-data.json,kpis_baseline.json,demo_loop.json"
+# Localhost dev (Vite) and preview origins. Never "*".
+DEFAULT_CORS_ORIGINS = (
+    "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
+)
+
+# A DSN may carry a password either as a libpq keyword or inside a URL (user:pass@host).
+_PASSWORD_KEYWORD = re.compile(r"(^|\s)(password|passfile|sslpassword)\s*=", re.IGNORECASE)
+_URL_PASSWORD = re.compile(r"^[a-z][a-z0-9+.-]*://[^/@]*:[^/@]*@", re.IGNORECASE)
 
 
-def normalize_database_url(url: str) -> str:
-    """Force the psycopg 3 driver for Postgres URLs.
+def dsn_carries_password(dsn: str) -> bool:
+    return bool(_PASSWORD_KEYWORD.search(dsn) or _URL_PASSWORD.match(dsn.strip()))
 
-    Render hands out `postgresql://...` (or the legacy `postgres://...`), which
-    SQLAlchemy would map to psycopg2. Only psycopg 3 is installed.
-    """
-    for prefix in ("postgres://", "postgresql://"):
-        if url.startswith(prefix):
-            return "postgresql+psycopg://" + url[len(prefix) :]
-    return url
+
+class ConfigError(ValueError):
+    """Invalid configuration (the message never contains the DSN)."""
 
 
 class Settings(BaseSettings):
-    model_config = SettingsConfigDict(env_file=None, extra="ignore", case_sensitive=False)
+    model_config = SettingsConfigDict(
+        env_file=None, extra="ignore", case_sensitive=False, hide_input_in_errors=True
+    )
 
-    # SQLite is for local dev and tests only; production uses Postgres.
-    database_url: str = "sqlite:///./brecha.db"
-    cors_origins: str = ""  # comma separated allow-list, e.g. https://x.vercel.app
-    admin_token: str | None = None  # unset -> admin endpoint disabled
-    data_dir: Path = Field(default=API_ROOT.parent / "app" / "src" / "data")
+    # snapshot (default): serve the stored JSON. live: compute from the source database.
+    source_mode: Literal["live", "snapshot"] = "snapshot"
+    # libpq DSN WITHOUT a password, e.g. "host=localhost port=5433 dbname=<db> user=<user>".
+    # The password comes from the user's pgpass file.
+    source_dsn: str = Field(default="", repr=False)
+    statement_timeout_s: int = Field(default=60, ge=1, le=600)
+    pool_max_size: int = Field(default=2, ge=1, le=2)
+
+    cache_ttl_s: int = Field(default=15 * 60, ge=0)
+    refresh_min_interval_s: int = Field(default=60, ge=0)
+    demo_cutoff: str = "2026-08-31"  # first day of the "new" period of the retrospective demo
+
+    cors_origins: str = DEFAULT_CORS_ORIGINS  # comma separated allow-list
+    data_dir: Path = Field(default=API_ROOT / "data" / "datasets")
     dataset_allowlist: str = DEFAULT_ALLOWED_DATASETS
     cases_file: Path = API_ROOT / "data" / "cases.json"
-
-    max_body_bytes: int = 64 * 1024
-    rate_limit_writes: int = 60  # write requests allowed per window and per IP
-    rate_limit_window_seconds: int = 60
-    trust_proxy_hops: int = 0  # number of reverse proxies in front of the app
     enable_docs: bool = True
-    auto_migrate: bool = True  # run `alembic upgrade head` on start
     log_level: str = "INFO"
 
-    @field_validator("database_url")
-    @classmethod
-    def _normalize_url(cls, v: str) -> str:
-        return normalize_database_url(v.strip())
+    def validate_runtime(self) -> None:
+        """Checks that must never echo the DSN (pydantic validators would print the input)."""
+        if self.source_mode == "live":
+            if not self.source_dsn:
+                raise ConfigError("SOURCE_MODE=live requires SOURCE_DSN")
+            if dsn_carries_password(self.source_dsn):
+                raise ConfigError(
+                    "SOURCE_DSN must not contain a password; libpq reads it from your pgpass file"
+                )
 
-    @field_validator("admin_token")
-    @classmethod
-    def _empty_token_is_unset(cls, v: str | None) -> str | None:
-        return v or None
+    @property
+    def is_live(self) -> bool:
+        return self.source_mode == "live"
 
     @property
     def cors_origin_list(self) -> list[str]:
@@ -63,8 +78,9 @@ class Settings(BaseSettings):
         return frozenset(n.strip() for n in self.dataset_allowlist.split(",") if n.strip())
 
     @property
-    def is_sqlite(self) -> bool:
-        return self.database_url.startswith("sqlite")
+    def resolved_data_dir(self) -> Path:
+        d = self.data_dir
+        return (d if d.is_absolute() else API_ROOT / d).resolve()
 
 
 @lru_cache

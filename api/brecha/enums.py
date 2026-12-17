@@ -1,4 +1,4 @@
-"""Closed vocabularies shared by schemas, models and the OpenAPI contract.
+"""Closed vocabularies used by the read-only case metadata.
 
 Enum VALUES are the Spanish strings the UI shows. Role and case ids reuse the
 slugs the frontend already uses (`RoleId`, `CaseId`).
@@ -29,50 +29,6 @@ class Certainty(StrEnum):
     ALTA = "alta"
     MEDIA = "media"
     CONDICIONADA = "condicionada"
-
-
-class DecisionStatus(StrEnum):
-    PENDIENTE = "pendiente"
-    APROBADA = "aprobada"
-    DIFERIDA = "diferida"
-    RECHAZADA = "rechazada"
-
-
-class ActionState(StrEnum):
-    PENDIENTE = "pendiente"
-    EN_CURSO = "en curso"
-    HECHO = "hecho"
-    VERIFICADO = "verificado"
-
-
-class ActionOrigin(StrEnum):
-    SUGERIDA = "sugerida"
-    MANUAL = "manual"
-
-
-class Verdict(StrEnum):
-    MEJORA = "mejora significativa"
-    EMPEORAMIENTO = "empeoramiento significativo"
-    SIN_DIFERENCIA = "sin diferencia significativa"
-    DATOS_INSUFICIENTES = "datos insuficientes"
-    NO_COMPARABLE = "condiciones no comparables"
-
-
-class LearningOutcome(StrEnum):
-    MANTENER = "mantener"
-    MODIFICAR = "modificar"
-    DESCARTAR = "descartar"
-
-
-class Stage(StrEnum):
-    """Stages of the closed loop (Descubrir ... Aprender)."""
-
-    DESCUBRIMIENTO = "descubrimiento"
-    DEMOSTRACION = "demostracion"
-    DECISION = "decision"
-    INTERVENCION = "intervencion"
-    MEDICION = "medicion"
-    APRENDIZAJE = "aprendizaje"
 
 
 class KpiId(StrEnum):
