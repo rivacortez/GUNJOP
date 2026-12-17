@@ -1,0 +1,48 @@
+# Secrets: never commit
+.env
+.env.*
+!.env.example
+pgpass.conf
+*.pgpass
+
+# Raw data pulled from the server (confidential client data: never publish)
+data/
+*.dump
+*.sql.gz
+*.sqlite
+*.db
+
+# Local explainer video projects (renders and node_modules are large)
+video/
+video-brecha/
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+.ipynb_checkpoints/
+
+# App (Vite): dependencies and build output
+app/node_modules/
+app/dist/
+app/*.tsbuildinfo
+app/node_modules/.tmp/
+# "data/" above matches at any depth; the app's publish-safe aggregates must stay committed
+!app/src/data/
+
+# Private notes (interview prep), never publish
+private/
+
+# Python extras
+api/.venv/
+**/__pycache__/
+.mypy_cache/
+.ruff_cache/
+.pytest_cache/
+
+# Dependencies and build output at any depth
+node_modules/
+dist/
+
+# api/data holds publish-safe aggregates that Render deploys (rootDir: api); "data/" above would hide them
+!api/data/
