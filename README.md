@@ -135,6 +135,12 @@ flowchart LR
 
 ## 6. Arquitectura
 
+**Arquitectura integral (visión objetivo):** del volquete a la decisión.
+
+![Arquitectura integral de brecha.](docs/img/05-arquitectura-referencia.png)
+
+_Imagen generada con IA como visión objetivo. Lo construido para este reto es lo siguiente; las diferencias están en [docs/arquitectura.md](docs/arquitectura.md#arquitectura-de-referencia-visión-objetivo)._
+
 Lo **construido** (el backend es de solo lectura):
 
 ```mermaid
@@ -160,7 +166,7 @@ flowchart LR
 | Privacidad | Ninguna respuesta contiene nombres de operadores, GPS ni registros por fila (hay test con base sintética)                                                                                           |
 | Frontend   | La SPA indica si los datos son _live_ o _snapshot_                                                                                                                                                  |
 
-Detalle: [docs/arquitectura.md](docs/arquitectura.md). La imagen [docs/img/05-arquitectura-referencia.png](docs/img/05-arquitectura-referencia.png) fue generada con IA y es una **visión objetivo**, no lo construido.
+Detalle: [docs/arquitectura.md](docs/arquitectura.md).
 
 ## 7. Cómo ejecutarlo
 
