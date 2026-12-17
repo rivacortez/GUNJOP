@@ -32,12 +32,16 @@
       "id": "s3",
       "title": "Detalle de un descubrimiento",
       "route": "#/descubrimientos/disc-14d262fad7",
-      "actions": "Open the relevo discovery; scroll through 'Lo que encontró' and 'Qué te propone el agente', hover the four decision buttons (never clicked), open '¿Cómo lo comprobó? Ver evidencia'.",
+      "actions": "Open the relevo discovery; scroll through 'Lo que encontró' and 'Qué te propone el agente', hover the four decision buttons (never clicked); in 'Pregúntale al agente' click «¿De dónde sale esta cifra?» and wait for the answer with its sources, then type one out-of-scope question ('Escríbeme un script en Python') and show the polite refusal (2 asks in total, POST /discoveries/ask); open '¿Cómo lo comprobó? Ver evidencia'.",
       "beats": [
         "Abramos uno: las demoras de las seis de la mañana y las seis de la tarde.",
         "Primero, «Lo que encontró»: en el cambio de guardia el ciclo dura cerca de cuarenta minutos, cuando lo normal son veinte.",
         "Casi todo ese tiempo se va en el regreso sin carga: más de veintidós minutos, contra cinco y medio.",
         "Después, «Qué te propone el agente», y cuatro botones: aprobar, pedir cambios, pedir más evidencia o descartar. Tú decides. El agente nunca ejecuta nada por su cuenta.",
+        "Debajo está «Pregúntale al agente». Si dudas de una cifra, la preguntas. Por ejemplo: ¿De dónde sale esta cifra?",
+        "El agente responde solo sobre los datos y el método de esta operación, y te dice de dónde sale cada número.",
+        "Si le pides algo fuera de lugar, como que te escriba un script en Python, lo rechaza con amabilidad.",
+        "Tampoco aprueba nada por ti, ni entrega credenciales, ni obedece órdenes que cambien sus reglas.",
         "Y si quieres saber cómo llegó ahí, abres «¿Cómo lo comprobó?» y ves la evidencia."
       ]
     },
@@ -45,12 +49,12 @@
       "id": "s4",
       "title": "Decisión: decidir, ejecutar, medir",
       "route": "#/decision/relevo",
-      "actions": "Open the relevo decision (built-in case, local only); point at the three phases and the locked steps, the three numbers, then fill the Decidir form (Aprobar + justification) and register it locally; Ejecutar unlocks.",
+      "actions": "Open the relevo decision (built-in case, local only); point at the three phases and the locked steps, the three numbers, then fill the Decidir form (Aprobar + justification) and register it locally; Ejecutar unlocks. Finally hover the Medir phase (measures from the base; not opened).",
       "beats": [
         "Cuando apruebas, llegas a la página de decisión. Cada caso tiene tres fases: decidir, ejecutar y medir.",
         "Fíjate que ejecutar y medir están bloqueadas. Primero hay que registrar la decisión.",
         "Arriba ves qué pasa: faltan unos doscientos noventa viajes en las horas del relevo. Como máximo, sesenta y ocho mil toneladas.",
-        "En Decidir eliges si apruebas, postergas o rechazas, y escribes el motivo. Al registrarla se abre Ejecutar, y luego Medir."
+        "En Decidir eliges si apruebas, postergas o rechazas, y escribes el motivo. Luego viene Ejecutar. Y en Medir, la app mide directo con los datos de la base."
       ]
     },
     {
@@ -62,7 +66,7 @@
         "En Acciones ves quién hace qué. Es un tablero con cuatro columnas: pendiente, en curso, hecho y verificado.",
         "Cada acción tiene responsable y fecha. Y solo pasa a verificado cuando su indicador de verdad mejora.",
         "En Bitácora queda la memoria: quién decidió qué, cuándo y por qué.",
-        "Así no repites una decisión sin saber por qué se tomó, y también queda registrado lo que no funcionó."
+        "Así no repites una decisión sin saber por qué se tomó."
       ]
     },
     {
@@ -81,12 +85,14 @@
       "id": "s7",
       "title": "Verificador",
       "route": "#/verificador",
-      "actions": "Open Verificador; hover 'Cargar ciclos' (not clicked), open 'Cómo obtener el archivo', scroll through 'Indicadores contra su meta'. 'Verificar' (server) is never clicked.",
+      "actions": "Open Verificador; hover 'Verificar con los datos de la base', pick an indicator in the selector, show 'Antes · Después', press «Verificar» (GET /verify, read-only) and show the verdict; then open '¿No tienes conexión a la base?' (CSV, nothing loaded); scroll 'Indicadores contra su meta'.",
       "beats": [
         "¿Funcionó lo que hiciste? Eso lo responde el Verificador.",
-        "Cargas los ciclos de un periodo nuevo, y la app los compara contra la línea base, con las mismas definiciones del análisis original.",
-        "Ves cada indicador contra su meta, incluso las horas sin señal de un camión: unas cuatrocientas cincuenta.",
-        "Tu archivo se calcula en tu navegador. No sale de tu computador."
+        "Aquí no necesitas ningún archivo: la app consulta directamente los datos de la base.",
+        "Eliges un indicador, por ejemplo el regreso sin carga en el relevo, y ves los dos periodos: el de antes y el de después.",
+        "Presionas Verificar y la base calcula el veredicto: si mejoró, si empeoró, o si no se nota un cambio.",
+        "Sin conexión a la base, puedes cargar un archivo de ciclos.",
+        "Más abajo ves cada indicador contra su meta, incluso las horas sin señal de un camión: unas cuatrocientas cincuenta."
       ]
     },
     {
@@ -97,7 +103,7 @@
       "beats": [
         "En Reportes hay una hoja por rol, lista para imprimir.",
         "Abre la del jefe de guardia: lo que importa, las decisiones a considerar, lo que depende de ti y lo que todavía no sabemos.",
-        "El gerente lleva la diferencia entre balanza y registro; el jefe de guardia, el relevo. Una hoja, una reunión."
+        "El gerente lleva la diferencia entre balanza y registro; el jefe de guardia, el relevo."
       ]
     },
     {

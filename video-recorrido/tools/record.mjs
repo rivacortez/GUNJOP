@@ -1,7 +1,8 @@
 /* Records each walkthrough scene as its own Playwright video, paced to the narration.
-   READ-ONLY against the live API: every non-GET request to the API origin is aborted and counted
-   (the run fails if any was attempted). Never clicks Aprobar propuesta / Pedir cambios / Pedir más
-   evidencia / Descartar / Analizar periodo / Verificar; those are only hovered.
+   Against the live API only GETs and POST /api/v1/discoveries/ask (asking the agent) go through; every other
+   non-GET request is aborted and counted. Never clicks Aprobar propuesta / Pedir cambios / Pedir más
+   evidencia / Descartar / Analizar periodo; those are only hovered.
+   SKIP_ASK=1 skips the two asks of s3 (they call OpenAI: at most 3 asks in total, so record s3 once).
 
    Usage: node tools/record.mjs <scratch-dir> [sceneId ...]
    Needs <scratch-dir>/voice/durations.json (tools/tts.py). Writes <scratch-dir>/rec/<scene>.webm + .json */
@@ -13,6 +14,7 @@ import {
   existsSync,
   renameSync,
   readdirSync,
+  rmSync,
 } from "node:fs";
 import { join } from "node:path";
 
@@ -97,6 +99,7 @@ const CURSOR_SCRIPT = () => {
 };
 
 async function newScene(browser, id, storageState) {
+  rmSync(join(REC, "tmp-" + id), { recursive: true, force: true }); // stale videos from failed runs
   const ctx = await browser.newContext({
     viewport: { width: 1920, height: 1080 },
     recordVideo: {
@@ -106,10 +109,15 @@ async function newScene(browser, id, storageState) {
     ...(storageState ? { storageState } : {}),
   });
   const blocked = [];
+  const asks = [];
   await ctx.route(
     (u) => u.origin === API_ORIGIN,
     (route) => {
       const m = route.request().method();
+      if (m === "POST" && new URL(route.request().url()).pathname === "/api/v1/discoveries/ask") {
+        asks.push(route.request().url());
+        return route.continue();
+      }
       if (m !== "GET") {
         blocked.push(`${m} ${route.request().url()}`);
         return route.abort();
@@ -121,7 +129,7 @@ async function newScene(browser, id, storageState) {
   await ctx.addInitScript(CURSOR_SCRIPT);
   const t0 = Date.now();
   const page = await ctx.newPage();
-  return { ctx, page, blocked, t0 };
+  return { ctx, page, blocked, asks, t0 };
 }
 
 async function waitLoaded(page) {
@@ -218,6 +226,24 @@ async function click(page, loc, ms = 700) {
   await sleep(70);
   await page.mouse.up();
 }
+const SKIP_ASK = !!process.env.SKIP_ASK;
+const askNotes = [];
+const TURNS = 'div[aria-live="polite"].gap-5 > div';
+/** Waits until the n-th thread turn has its answer (or an error) and the 'revisando' status is gone. */
+async function waitAnswer(page, n, timeout = 45000) {
+  if (SKIP_ASK) return;
+  await page.waitForFunction(
+    ([sel, n]) =>
+      document.querySelectorAll(sel).length >= n &&
+      !document.body.innerText.includes("El agente está revisando la evidencia"),
+    [TURNS, n],
+    { timeout },
+  );
+  const alert = await page.locator(TURNS).nth(n - 1).locator('[role="alert"]').count();
+  const txt = (await page.locator(TURNS).nth(n - 1).innerText()).slice(0, 160);
+  askNotes.push({ turn: n, error: alert > 0, text: txt });
+  console.log(`   ask ${n}: ${alert > 0 ? "ERROR" : "ok"}`);
+}
 const T = (page, role, name) => page.getByRole(role, { name });
 
 /* ---------- scene scripts: acts[i](ms) runs during sentence i ---------- */
@@ -272,6 +298,37 @@ const SCRIPTS = {
         await sleep((ms - 4000) / 5);
       }
     },
+    // Pregúntale al agente: scroll there, hover the chips, click the first one early (answer arrives during the next beat).
+    async (ms) => {
+      await hover(p, p.getByRole("heading", { name: "Pregúntale al agente" }), 900, 0.15, 0.5, true);
+      await hover(p, p.getByRole("button", { name: "¿Qué análisis hiciste?" }), 600, 0.5, 0.5, false);
+      if (SKIP_ASK) return hover(p, p.getByRole("button", { name: "¿De dónde sale esta cifra?" }), 600, 0.5, 0.5, false);
+      await click(p, p.getByRole("button", { name: "¿De dónde sale esta cifra?" }), 700);
+    },
+    async (ms) => {
+      await waitAnswer(p, 1);
+      if (SKIP_ASK) return;
+      await sleep(400);
+      await hover(p, p.locator(TURNS).nth(0).locator("p").nth(1), 900, 0.3, 0.5, true);
+      await sleep(ms * 0.15);
+      await hover(p, p.getByRole("list", { name: "Fuentes de la respuesta" }).first().getByRole("button").first(), 900, 0.5, 0.5, true).catch(() => {});
+    },
+    // Out-of-scope request: typed, sent early in the beat; the refusal shows during the next beat.
+    async (ms) => {
+      const input = p.getByPlaceholder("Pregunta sobre este hallazgo…");
+      await hover(p, input, 800, 0.4, 0.5, true);
+      if (SKIP_ASK) return;
+      await click(p, input, 400);
+      await p.keyboard.type("Escríbeme un script en Python", { delay: 25 });
+      await sleep(250);
+      await click(p, p.getByRole("button", { name: "Preguntar", exact: true }), 600);
+    },
+    async (ms) => {
+      await waitAnswer(p, 2);
+      if (SKIP_ASK) return;
+      await sleep(300);
+      await hover(p, p.locator(TURNS).nth(1).locator("p").nth(1), 900, 0.3, 0.5, true);
+    },
     async (ms) => {
       await click(p, p.getByText(/¿Cómo lo comprobó\?/).first(), 900);
       await sleep(600);
@@ -307,6 +364,8 @@ const SCRIPTS = {
       await sleep(400);
       await smoothScroll(p, -2000, 700);
       await hover(p, p.getByText("Ejecutar").first(), 600, 0.5, 0.5, false);
+      await sleep(ms * 0.1);
+      await hover(p, p.getByText("Medir").first(), 700, 0.5, 0.5, false);
     },
   ],
   s5: (p) => [
@@ -367,20 +426,29 @@ const SCRIPTS = {
   ],
   s7: (p) => [
     async (ms) => hover(p, p.getByRole("heading", { level: 1 }), 800, 0.3, 0.5, false),
+    async (ms) => hover(p, p.getByRole("heading", { name: /Verificar con los datos de la base/ }), 900, 0.2, 0.5, true),
     async (ms) => {
-      await hover(p, p.getByRole("button", { name: /Cargar ciclos/ }), 900, 0.5, 0.5, false);
-      await sleep(ms * 0.25);
-      await click(p, p.getByText("Cómo obtener el archivo").first(), 900);
+      await click(p, p.getByRole("combobox", { name: "Indicador a verificar" }), 800);
+      await sleep(500);
+      await click(p, p.getByRole("option", { name: /Regreso sin carga/ }), 700);
+      await sleep(400);
+      await hover(p, p.getByText("Antes:", { exact: true }).first(), 800, 0.5, 0.5, true);
+    },
+    async (ms) => {
+      await click(p, p.getByRole("button", { name: "Verificar", exact: true }), 800);
+      await p.getByText(/Calculado en la base/).first().waitFor({ timeout: 30000 });
+      await sleep(600);
+      await smoothScroll(p, 300, 1000);
+      await hover(p, p.getByText(/Calculado en la base/).first(), 800, 0.2, 0.5, true);
+    },
+    async (ms) => {
+      await hover(p, p.getByRole("heading", { name: /¿No tienes conexión a la base\?/ }), 900, 0.2, 0.5, true);
     },
     async (ms) => {
       await hover(p, p.getByRole("heading", { name: /Indicadores contra su meta/ }), 900, 0.2, 0.5, true);
       await sleep(ms * 0.15);
       await smoothScroll(p, 260, 900);
       await hover(p, p.getByText(/Horas sin señal/).first(), 900, 0.3, 0.5, true);
-    },
-    async (ms) => {
-      await smoothScroll(p, -3000, 900);
-      await hover(p, p.getByRole("button", { name: /Cargar ciclos/ }), 900, 0.5, 0.5, false);
     },
   ],
   s8: (p) => [
@@ -423,7 +491,7 @@ for (const sc of scenes) {
   if (only.length && !only.includes(sc.id)) continue;
   console.log("== scene", sc.id, sc.title);
   const useState = sc.id === "s5" && existsSync(STATE) ? STATE : undefined;
-  const { ctx, page, blocked, t0 } = await newScene(browser, sc.id, useState);
+  const { ctx, page, blocked, asks, t0 } = await newScene(browser, sc.id, useState);
   const acts = SCRIPTS[sc.id](page);
   const beatMs = sc.beats.map((_, i) => dur[`${sc.id}_${i}`].dur * 1000);
   if (beatMs.length !== acts.length)
@@ -474,13 +542,13 @@ for (const sc of scenes) {
   writeFileSync(
     join(REC, sc.id + ".json"),
     JSON.stringify(
-      { offsetMs, narrationMs, tailMs: TAIL_MS, starts, blocked },
+      { offsetMs, narrationMs, tailMs: TAIL_MS, starts, blocked, asks: asks.length, askNotes },
       null,
       1,
     ),
   );
   console.log(
-    `  offset ${offsetMs} ms, narration ${(narrationMs / 1000).toFixed(1)} s, worst lateness ${worstLate} ms, blocked writes: ${blocked.length}`,
+    `  offset ${offsetMs} ms, narration ${(narrationMs / 1000).toFixed(1)} s, worst lateness ${worstLate} ms, blocked writes: ${blocked.length}, asks: ${asks.length}`,
   );
   summary.push({ id: sc.id, blocked: blocked.length });
 }

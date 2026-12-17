@@ -70,13 +70,16 @@ def main():
         meta = json.load(open(os.path.join(rec, sc["id"] + ".json")))
         frames = math.ceil((meta["narrationMs"] + meta["tailMs"]) / 1000.0 * FPS)
         total = frames / FPS
-        off = flash_offset(os.path.join(rec, sc["id"] + ".webm"), meta["offsetMs"] / 1000.0)
+        src = os.path.join(rec, sc["id"] + ".edit.mkv")  # tools/retime.py output, if any
+        if not os.path.exists(src):
+            src = os.path.join(rec, sc["id"] + ".webm")
+        off = flash_offset(src, meta["offsetMs"] / 1000.0)
         print(sc["id"], "scene start in raw video:", round(off, 3), "s; wall-clock estimate", meta["offsetMs"] / 1000.0)
         inputs += [
             "-ss",
             f"{off:.3f}",
             "-i",
-            os.path.join(rec, sc["id"] + ".webm"),
+            src,
         ]
         chains.append(
             f"[{n}:v]fps={FPS},scale=1920:1080:flags=lanczos,tpad=stop_mode=clone:stop_duration=2,"
