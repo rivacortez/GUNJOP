@@ -1,0 +1,345 @@
+{
+  "schema": "brecha.demo.v1",
+  "cutoff": "2026-08-31",
+  "baselineLabel": "Semanas W33–W35 (15 – 30 ago 2026)",
+  "nextLabel": "Semanas W36–W38 (31 ago – 14 set 2026)",
+  "note": "Comprobación retrospectiva con datos históricos. Los hallazgos se descubrieron usando todo el mes, por lo que esta separación no es una validación independiente; sirve para demostrar cómo funciona el verificador. No hubo intervención documentada; si aparece una diferencia, puede deberse a disponibilidad de equipos, tráfico, rutas o material.",
+  "results": {
+    "registro": {
+      "schema": "brecha.compare.v1",
+      "metric": "register_gap_pct",
+      "label": "Brecha registro–balanza (% sobre lo registrado)",
+      "unit": "%",
+      "scope": "viajes con peso registrado y medido",
+      "minN": 100,
+      "minClusters": 30,
+      "minDays": 5,
+      "base": {
+        "from": "2026-08-15",
+        "to": "2026-08-30",
+        "n": 4810,
+        "clusters": 186,
+        "days": 16,
+        "value": 10.479672221986732
+      },
+      "next": {
+        "from": "2026-08-31",
+        "to": "2026-09-14",
+        "n": 3854,
+        "clusters": 163,
+        "days": 15,
+        "value": 10.907698039801568
+      },
+      "diff": 0.4280258178148362,
+      "diffPct": 4.084343562929597,
+      "ci95": [
+        -0.3938125042842735,
+        1.2449126511243467
+      ],
+      "bootstrap": {
+        "B": 2000,
+        "seed": 20261217,
+        "unit": "volquete × guardia × fecha de guardia"
+      },
+      "tolerances": {
+        "hourTvd": 0.09,
+        "routeTvd": 0.26,
+        "trucksRel": 0.15,
+        "orePts": 0.16
+      },
+      "checks": [
+        {
+          "id": "hour",
+          "label": "Franja horaria",
+          "base": 0,
+          "next": 0,
+          "distance": 0.044174964154206506,
+          "tolerance": 0.09,
+          "ok": true
+        },
+        {
+          "id": "route",
+          "label": "Rutas (origen → destino)",
+          "base": 0,
+          "next": 0,
+          "distance": 0.09402656418743599,
+          "tolerance": 0.26,
+          "ok": true
+        },
+        {
+          "id": "trucks",
+          "label": "Volquetes activos por día",
+          "base": 5.6875,
+          "next": 5.533333333333333,
+          "distance": 0.02710622710622712,
+          "tolerance": 0.15,
+          "ok": true
+        },
+        {
+          "id": "material",
+          "label": "Mezcla de material",
+          "base": 0.2446985446985447,
+          "next": 0.2568759730150493,
+          "distance": 0.012177428316504563,
+          "tolerance": 0.16,
+          "ok": true
+        }
+      ],
+      "verdict": "sin_diferencia",
+      "verdictLabel": "Sin diferencia estadísticamente significativa",
+      "meaning": "No hay evidencia suficiente de un cambio."
+    },
+    "relevo": {
+      "schema": "brecha.compare.v1",
+      "metric": "relevo_return_min",
+      "label": "Retorno vacío en el relevo (mediana, min)",
+      "unit": "min",
+      "scope": "ciclos que empiezan a las 06 h y 18 h",
+      "minN": 30,
+      "minClusters": 20,
+      "minDays": 5,
+      "base": {
+        "from": "2026-08-15",
+        "to": "2026-08-30",
+        "n": 276,
+        "clusters": 168,
+        "days": 16,
+        "value": 21.336824999999997
+      },
+      "next": {
+        "from": "2026-08-31",
+        "to": "2026-09-14",
+        "n": 184,
+        "clusters": 127,
+        "days": 15,
+        "value": 26.3202
+      },
+      "diff": 4.983375000000002,
+      "diffPct": 23.35574763349281,
+      "ci95": [
+        2.349025000000001,
+        7.7742
+      ],
+      "bootstrap": {
+        "B": 2000,
+        "seed": 20261217,
+        "unit": "volquete × guardia × fecha de guardia"
+      },
+      "tolerances": {
+        "hourTvd": 0.13,
+        "routeTvd": 0.4,
+        "trucksRel": 0.15,
+        "orePts": 0.26
+      },
+      "checks": [
+        {
+          "id": "hour",
+          "label": "Franja horaria",
+          "base": 0,
+          "next": 0,
+          "distance": 0.038043478260869595,
+          "tolerance": 0.13,
+          "ok": true
+        },
+        {
+          "id": "route",
+          "label": "Rutas (origen → destino)",
+          "base": 0,
+          "next": 0,
+          "distance": 0.07608695652173915,
+          "tolerance": 0.4,
+          "ok": true
+        },
+        {
+          "id": "trucks",
+          "label": "Volquetes activos por día",
+          "base": 5.6875,
+          "next": 5.533333333333333,
+          "distance": 0.02710622710622712,
+          "tolerance": 0.15,
+          "ok": true
+        },
+        {
+          "id": "material",
+          "label": "Mezcla de material",
+          "base": 0.27898550724637683,
+          "next": 0.28804347826086957,
+          "distance": 0.009057971014492738,
+          "tolerance": 0.26,
+          "ok": true
+        }
+      ],
+      "verdict": "empeora",
+      "verdictLabel": "Empeoramiento significativo",
+      "meaning": "Existe un deterioro que requiere investigación."
+    },
+    "carga": {
+      "schema": "brecha.compare.v1",
+      "metric": "pct_over_120",
+      "label": "Viajes sobre 120 % de lo registrado (% de viajes)",
+      "unit": "%",
+      "scope": "viajes con peso registrado y medido",
+      "minN": 100,
+      "minClusters": 30,
+      "minDays": 5,
+      "base": {
+        "from": "2026-08-15",
+        "to": "2026-08-30",
+        "n": 4810,
+        "clusters": 186,
+        "days": 16,
+        "value": 4.511434511434511
+      },
+      "next": {
+        "from": "2026-08-31",
+        "to": "2026-09-14",
+        "n": 3854,
+        "clusters": 163,
+        "days": 15,
+        "value": 4.566683964711988
+      },
+      "diff": 0.05524945327747677,
+      "diffPct": 1.2246537800214898,
+      "ci95": [
+        -0.9934958789648798,
+        1.0837210488262743
+      ],
+      "bootstrap": {
+        "B": 2000,
+        "seed": 20261217,
+        "unit": "volquete × guardia × fecha de guardia"
+      },
+      "tolerances": {
+        "hourTvd": 0.09,
+        "routeTvd": 0.26,
+        "trucksRel": 0.15,
+        "orePts": 0.16
+      },
+      "checks": [
+        {
+          "id": "hour",
+          "label": "Franja horaria",
+          "base": 0,
+          "next": 0,
+          "distance": 0.044174964154206506,
+          "tolerance": 0.09,
+          "ok": true
+        },
+        {
+          "id": "route",
+          "label": "Rutas (origen → destino)",
+          "base": 0,
+          "next": 0,
+          "distance": 0.09402656418743599,
+          "tolerance": 0.26,
+          "ok": true
+        },
+        {
+          "id": "trucks",
+          "label": "Volquetes activos por día",
+          "base": 5.6875,
+          "next": 5.533333333333333,
+          "distance": 0.02710622710622712,
+          "tolerance": 0.15,
+          "ok": true
+        },
+        {
+          "id": "material",
+          "label": "Mezcla de material",
+          "base": 0.2446985446985447,
+          "next": 0.2568759730150493,
+          "distance": 0.012177428316504563,
+          "tolerance": 0.16,
+          "ok": true
+        }
+      ],
+      "verdict": "sin_diferencia",
+      "verdictLabel": "Sin diferencia estadísticamente significativa",
+      "meaning": "No hay evidencia suficiente de un cambio."
+    },
+    "higiene": {
+      "schema": "brecha.compare.v1",
+      "metric": "hygiene_share_pct",
+      "label": "Ciclos con datos incompletos (% de ciclos)",
+      "unit": "%",
+      "scope": "todos los ciclos",
+      "minN": 100,
+      "minClusters": 30,
+      "minDays": 5,
+      "base": {
+        "from": "2026-08-15",
+        "to": "2026-08-30",
+        "n": 4858,
+        "clusters": 186,
+        "days": 16,
+        "value": 1.0909839440098805
+      },
+      "next": {
+        "from": "2026-08-31",
+        "to": "2026-09-14",
+        "n": 3889,
+        "clusters": 163,
+        "days": 15,
+        "value": 1.002828490614554
+      },
+      "diff": -0.0881554533953266,
+      "diffPct": -8.080362124424465,
+      "ci95": [
+        -0.7846087653796248,
+        0.6409538386781725
+      ],
+      "bootstrap": {
+        "B": 2000,
+        "seed": 20261217,
+        "unit": "volquete × guardia × fecha de guardia"
+      },
+      "tolerances": {
+        "hourTvd": 0.09,
+        "routeTvd": 0.27,
+        "trucksRel": 0.15,
+        "orePts": 0.17
+      },
+      "checks": [
+        {
+          "id": "hour",
+          "label": "Franja horaria",
+          "base": 0,
+          "next": 0,
+          "distance": 0.04306913938787774,
+          "tolerance": 0.09,
+          "ok": true
+        },
+        {
+          "id": "route",
+          "label": "Rutas (origen → destino)",
+          "base": 0,
+          "next": 0,
+          "distance": 0.09426641800706538,
+          "tolerance": 0.27,
+          "ok": true
+        },
+        {
+          "id": "trucks",
+          "label": "Volquetes activos por día",
+          "base": 5.6875,
+          "next": 5.533333333333333,
+          "distance": 0.02710622710622712,
+          "tolerance": 0.15,
+          "ok": true
+        },
+        {
+          "id": "material",
+          "label": "Mezcla de material",
+          "base": 0.24927953890489912,
+          "next": 0.25970686551812805,
+          "distance": 0.010427326613228927,
+          "tolerance": 0.17,
+          "ok": true
+        }
+      ],
+      "verdict": "sin_diferencia",
+      "verdictLabel": "Sin diferencia estadísticamente significativa",
+      "meaning": "No hay evidencia suficiente de un cambio."
+    }
+  }
+}

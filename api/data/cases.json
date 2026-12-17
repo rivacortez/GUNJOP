@@ -1,0 +1,128 @@
+{
+  "cases": [
+    {
+      "id": "registro",
+      "number": "001",
+      "title": "El registro de producción y las balanzas de los volquetes no coinciden",
+      "decision_question": "¿Podemos confiar en el reporte de producción?",
+      "recommended_decision": "Autorizar una auditoría de ambas mediciones antes de elegir la referencia oficial",
+      "recommendation_detail": "Primero verificar las dos mediciones: pesaje de control de 2 o 3 volquetes en balanza de plataforma y auditoría de la regla con la que despacho calcula el tonelaje. Después, decidir qué fuente es la referencia del reporte de producción.",
+      "owner_roles": [
+        "gerente",
+        "despachador",
+        "planta",
+        "planificador",
+        "mantenimiento"
+      ],
+      "certainty": "alta",
+      "certainty_note": "La discrepancia es directamente observable. Que la balanza represente mejor las variaciones es evidencia indirecta. Que mida bien el peso absoluto está pendiente de calibración independiente.",
+      "kpi_id": "register_gap_pct",
+      "suggested_actions": [
+        {
+          "title": "Pesar 2 o 3 volquetes en una balanza de plataforma para verificar la calibración absoluta de sus balanzas",
+          "owner_role": "mantenimiento",
+          "kpi_id": "unregistered_share_pct"
+        },
+        {
+          "title": "Auditar la regla con la que despacho calcula el tonelaje registrado",
+          "owner_role": "despachador",
+          "kpi_id": "register_gap_pct"
+        }
+      ]
+    },
+    {
+      "id": "relevo",
+      "number": "002",
+      "title": "El cambio de guardia se come viajes y no aparece como demora",
+      "decision_question": "¿Debemos modificar el proceso de relevo?",
+      "recommended_decision": "Autorizar un piloto controlado, sujeto a validación de seguridad",
+      "recommendation_detail": "Probar en una guardia un relevo que no consuma el retorno vacío (por ejemplo, relevo en punto fijo cercano a la pala), con revisión previa de seguridad.",
+      "owner_roles": [
+        "jefe_guardia",
+        "despachador",
+        "gerente",
+        "operador"
+      ],
+      "certainty": "media",
+      "certainty_note": "La demora se observa a diario en el retorno vacío; el costo real depende de cuánto se pueda recuperar.",
+      "kpi_id": "relevo_return_min",
+      "suggested_actions": [
+        {
+          "title": "Diseñar y ejecutar un piloto de relevo en punto fijo en una guardia, con validación de seguridad",
+          "owner_role": "jefe_guardia",
+          "kpi_id": "relevo_return_min"
+        }
+      ]
+    },
+    {
+      "id": "carga",
+      "number": "003",
+      "title": "Posible operación fuera de los límites de carga",
+      "decision_question": "¿Estamos respetando los límites de carga?",
+      "recommended_decision": "Solicitar validación técnica a mantenimiento",
+      "recommendation_detail": "Confirmar el modelo de volquete y su carga objetivo, y contrastar la calibración de la balanza antes de cambiar la práctica de carguío.",
+      "owner_roles": [
+        "mantenimiento",
+        "jefe_guardia",
+        "operador",
+        "gerente"
+      ],
+      "certainty": "condicionada",
+      "certainty_note": "Depende de la carga objetivo del volquete y de la calibración absoluta de la balanza, que aún no se conocen.",
+      "kpi_id": "pct_over_120",
+      "suggested_actions": [
+        {
+          "title": "Obtener la ficha técnica del volquete y confirmar su carga objetivo",
+          "owner_role": "mantenimiento",
+          "kpi_id": "pct_over_110"
+        }
+      ]
+    },
+    {
+      "id": "telemetria",
+      "number": "004",
+      "title": "Hay volquetes que la operación no está viendo",
+      "decision_question": "¿Estamos viendo a toda la flota?",
+      "recommended_decision": "Encargar la reparación de la telemetría de CA-03, CA-13 y CA-23",
+      "recommendation_detail": "Transmisión de CA-03, sensor de caudal y contador de CA-13, cota de CA-13 y CA-23, y un mismo código de volquete en todos los sistemas.",
+      "owner_roles": [
+        "mantenimiento",
+        "planificador",
+        "despachador",
+        "gerente"
+      ],
+      "certainty": "alta",
+      "certainty_note": "Medido directamente sobre la telemetría.",
+      "kpi_id": "telemetry_gap_hours_worst_truck",
+      "suggested_actions": [
+        {
+          "title": "Revisar la transmisión de CA-03 (equipo, antena, cobertura)",
+          "owner_role": "mantenimiento",
+          "kpi_id": "telemetry_gap_hours_worst_truck"
+        }
+      ]
+    },
+    {
+      "id": "higiene",
+      "number": "005",
+      "title": "Datos de despacho incompletos o imposibles",
+      "decision_question": "¿Los datos de despacho están completos para planificar?",
+      "recommended_decision": "Aprobar validaciones obligatorias en el ingreso de despacho",
+      "recommendation_detail": "No permitir cerrar un viaje sin tonelaje registrado, sin peso medido válido o sin frente, y unificar los nombres de frente.",
+      "owner_roles": [
+        "planificador",
+        "despachador"
+      ],
+      "certainty": "alta",
+      "certainty_note": "Conteo directo sobre los ciclos.",
+      "kpi_id": "hygiene_issue_cycles",
+      "suggested_actions": [
+        {
+          "title": "Agregar validaciones obligatorias de tonelaje, peso medido y frente al cierre del viaje",
+          "owner_role": "despachador",
+          "kpi_id": "hygiene_issue_cycles"
+        }
+      ]
+    }
+  ]
+}
