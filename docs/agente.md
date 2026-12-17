@@ -153,14 +153,14 @@ Las claves se definen en tu propia terminal, nunca en un archivo.
 | `DISCOVERY_MAX_TOOL_CALLS`   | `20`          | Presupuesto de herramientas por corrida                                                                                                                                         |
 | `DISCOVERY_MAX_INSIGHTS`     | `5`           | Hallazgos por corrida                                                                                                                                                           |
 | `HUMAN_APPROVAL_REQUIRED`    | `true`        | Los descubrimientos esperan a un humano                                                                                                                                         |
-| `ASK_*`                      | ver README    | Preguntas al agente: `ASK_ENABLED` (true), `ASK_MAX_TOOL_CALLS` (6), `ASK_RATE_PER_MIN` (6), `ASK_RATE_PER_DAY` (60), `ASK_MAX_TURNS` (10)                                     |
+| `ASK_*`                      | api/README    | Preguntas al agente: `ASK_ENABLED` (true), `ASK_MAX_TOOL_CALLS` (6), `ASK_RATE_PER_MIN` (6), `ASK_RATE_PER_DAY` (60), `ASK_MAX_TURNS` (10)                                     |
 | `BRECHA_LOCAL_TOKEN`         | vacía         | Si se define, los POST exigen `X-Brecha-Token`                                                                                                                                  |
 
 Lista completa: [api/README.md](../api/README.md#discovery-agent-live-mode-only-off-by-default).
 
 ## Cómo correrlo en local
 
-Requiere el modo live (túnel SSH abierto por ti, ver [README](../README.md#7-cómo-ejecutarlo)).
+Requiere el modo live (túnel SSH abierto por ti, ver [ejecutar.md](ejecutar.md)).
 
 ```powershell
 $env:SOURCE_MODE = "live"

@@ -118,7 +118,7 @@ Imprecisiones conocidas de la imagen:
 
 ## Despliegue
 
-Nada está desplegado todavía. <!-- TODO: URL Vercel -->
+Nada está desplegado: la app y el agente corren en local (ver [ejecutar.md](ejecutar.md)).
 
 El despliegue público es en modo snapshot y **no incluye el agente** (ver arriba).
 
@@ -139,3 +139,18 @@ Variable a definir a mano: `CORS_ORIGINS` (URL de Vercel).
 | Fuente caída (modo live, local)            | Datos no disponibles        | `/health` responde 200 y reporta `source.reachable`; `?strict=true` devuelve 503      |
 
 Detalle operativo: [api/README.md](../api/README.md).
+
+## Estructura del repo
+
+```
+README.md, IA.md   Entregables del reto
+docs/              hallazgos, metodología, glosario, arquitectura, agente, vistas, ejecutar, seguridad, usabilidad, bitácora de IA; img/ y screenshots/
+analysis/          Scripts de análisis, verify.py, prueba de paridad, FINDINGS.md
+sql/               Consultas de solo lectura contra la base provista
+app/               SPA Vite + React + TypeScript (verificador en Web Worker)
+api/               FastAPI sobre la fuente de solo lectura (live | snapshot)
+  brecha/discovery/  Agente: herramientas, Evidence Gate, guardia de números, corredor y memoria SQLite
+  var/             SQLite local del agente (ignorado por git)
+video-recorrido/   Guion y herramientas del video de recorrido
+render.yaml        Blueprint opcional de despliegue en Render (no activo)
+```

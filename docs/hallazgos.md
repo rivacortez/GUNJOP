@@ -97,7 +97,7 @@ Este hallazgo depende del supuesto: el modelo de camión y la carga objetivo no 
 
 ## Hallazgos descartados o no concluyentes
 
-Ver la tabla completa en el [README](../README.md#4-qué-descartaste) y en [FINDINGS.md](../analysis/FINDINGS.md).
+Ver la tabla completa en el [README](../README.md#4-qué-descarté) y en [FINDINGS.md](../analysis/FINDINGS.md).
 
 ## Quién actúa
 
@@ -109,3 +109,20 @@ Ver la tabla completa en el [README](../README.md#4-qué-descartaste) y en [FIND
 | Operaciones / carguío            | Cargar por objetivo de carga por material; revisar FR01                                                     |
 | Supervisores de guardia          | Reubicar el traspaso                                                                                        |
 | TI / telemetría                  | Arreglar CA-03, signo de caudal CA-13, cota en CA-13 y CA-23, convención de IDs                             |
+
+## Limitaciones y próximos pasos
+
+**Limitaciones**
+
+- La calibración absoluta sigue pendiente: este análisis no dice cuál medición es la correcta.
+- La evidencia del combustible es **media** (el IC excluye cero por poco; unidades de contador).
+- Operadores y exceso de velocidad: no concluyentes.
+- El resultado retrospectivo (relevo 21.34 → 26.32 min) **no** es validación independiente de la herramienta.
+- El registro como carga objetivo es un supuesto; mineral/estéril se clasifica por nombre de destino.
+- El agente de descubrimientos se probó en vivo una vez (17 dic 2026), pero no corre en un despliegue público: necesita el túnel a la base, que solo existe en la máquina del autor.
+- No hay prueba con usuarios reales: [usability-test.md](usability-test.md) es un protocolo más una autoevaluación heurística.
+
+**Próximos pasos**
+
+1. Auditar ambas mediciones: báscula en 2–3 camiones y revisión de la regla de cálculo del despacho.
+2. Pilotear el protocolo de relevo durante 3 semanas y verificar el resultado con el verificador (meta: 18.48 min).
