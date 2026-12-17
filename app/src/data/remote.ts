@@ -1,7 +1,7 @@
 /* Client for the Brecha API (under /api/v1). Pure: no bundled JSON and no DOM, so it
    runs under node --test with an injected fetch.
-   Every request is a GET, with two exceptions at the bottom: postDiscoveryFeedback() and
-   postDiscoveryRun(), the only functions that send a body (local API only). */
+   Every request is a GET, with three exceptions at the bottom: postDiscoveryFeedback(),
+   postDiscoveryRun() and postAsk(), the only functions that send a body (local API only). */
 
 export type FetchFn = typeof fetch;
 
@@ -177,6 +177,39 @@ export interface VerifyQuery {
 export const fetchWindows = (url: string, opts: { fetchFn?: FetchFn } = {}) =>
   getJson<VerifyWindow[]>(apiBase(url), "/verify/windows", opts);
 
+export interface VerifyRangeInfo {
+  first: string;
+  last: string;
+  n_cycles: number;
+  source: "live" | "snapshot";
+}
+
+/** GET /verify/range: first and last day with cycles. Throws if the answer is malformed. */
+export async function fetchVerifyRange(
+  url: string,
+  opts: { fetchFn?: FetchFn; timeoutMs?: number } = {},
+): Promise<VerifyRangeInfo> {
+  const r = await getJson<Partial<VerifyRangeInfo>>(
+    apiBase(url),
+    "/verify/range",
+    opts,
+  );
+  const day = /^\d{4}-\d{2}-\d{2}$/;
+  if (
+    !r ||
+    !day.test(String(r.first)) ||
+    !day.test(String(r.last)) ||
+    String(r.first) > String(r.last)
+  )
+    throw new Error("respuesta /verify/range inválida");
+  return {
+    first: String(r.first),
+    last: String(r.last),
+    n_cycles: Number(r.n_cycles ?? 0),
+    source: r.source === "snapshot" ? "snapshot" : "live",
+  };
+}
+
 /** Returns the brecha.compare.v1 object without `meta`, plus the meta. */
 export async function fetchVerify(
   url: string,
@@ -239,7 +272,28 @@ export const fetchDiscoveryRun = (
 ) =>
   getJson(apiBase(url), `/discoveries/runs/${encodeURIComponent(runId)}`, opts);
 
-/* ---- The ONLY non-GET calls of the app: two explicit functions below. ----
+/** GET /discoveries/ask/{thread}/{seq}/payload: what was sent to the model for one answer. */
+export const fetchAskPayload = (
+  url: string,
+  threadId: string,
+  seq: number,
+  opts: Opts = {},
+) =>
+  getJson(
+    apiBase(url),
+    `/discoveries/ask/${encodeURIComponent(threadId)}/${seq}/payload`,
+    opts,
+  );
+
+/** GET /discoveries/lineage/{topic}: static data lineage (logical names only). */
+export const fetchLineage = (url: string, topic: string, opts: Opts = {}) =>
+  getJson(
+    apiBase(url),
+    `/discoveries/lineage/${encodeURIComponent(topic)}`,
+    opts,
+  );
+
+/* ---- The ONLY non-GET calls of the app: three explicit functions below. ----
    Rules: only against a local API (localhost / 127.0.0.1 / ::1), and the optional
    X-Brecha-Token header is sent when a token is configured. Nothing else ever posts. */
 
@@ -348,4 +402,46 @@ export async function postDiscoveryRun(
   }
   if (!res.ok) throw new ApiError(res.status, detailOf(json));
   return json;
+}
+
+export interface AskResult extends WriteResult {
+  /** The 200 body, untouched; null on any failure. */
+  data: unknown;
+  /** Seconds to wait when the server answered 429. */
+  retryAfter: number | null;
+}
+
+/** POST /discoveries/ask. Never throws: the caller gets {ok, status, detail, data}. The model can
+    take a while (tools + a second try), hence the long timeout. */
+export async function postAsk(
+  url: string,
+  body: { question: string; discovery_id?: string; thread_id?: string },
+  opts: Opts & { token?: string } = {},
+): Promise<AskResult> {
+  const res = await postLocal(url, "/discoveries/ask", body, {
+    timeoutMs: 90_000,
+    ...opts,
+  });
+  if (!res)
+    return {
+      ok: false,
+      status: null,
+      detail: "",
+      data: null,
+      retryAfter: null,
+    };
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    /* no body */
+  }
+  const wait = Number(res.headers.get("Retry-After"));
+  return {
+    ok: res.ok,
+    status: res.status,
+    detail: res.ok ? "" : detailOf(json),
+    data: res.ok ? json : null,
+    retryAfter: Number.isFinite(wait) && wait > 0 ? wait : null,
+  };
 }

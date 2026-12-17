@@ -63,6 +63,18 @@ create table if not exists llm_calls (
   id integer primary key autoincrement, run_id text not null, seq integer not null,
   request text not null, created_at text not null
 );
+create table if not exists ask_threads (
+  id text primary key, discovery_id text, client text not null, created_at text not null
+);
+create table if not exists ask_messages (
+  id integer primary key autoincrement, thread_id text not null, seq integer not null,
+  client text not null, question text not null, status text not null, answer text,
+  created_at text not null, finished_at text
+);
+create table if not exists ask_llm_calls (
+  id integer primary key autoincrement, message_id integer not null, seq integer not null,
+  request text not null, created_at text not null
+);
 """
 
 
@@ -293,6 +305,92 @@ class Store:
             {"seq": r["seq"], "request": _l(r["request"])}
             for r in self._all("select * from llm_calls where run_id=? order by seq", (run_id,))
         ]
+
+    # ---- questions to the agent ("Pregúntale al agente") ------------------------------------
+    def create_ask_thread(self, discovery_id: str | None, client: str) -> str:
+        tid = "ask-" + uuid.uuid4().hex[:10]
+        self._run(
+            "insert into ask_threads(id,discovery_id,client,created_at) values (?,?,?,?)",
+            (tid, discovery_id, client, now_iso()),
+        )
+        return tid
+
+    def get_ask_thread(self, tid: str) -> dict[str, Any] | None:
+        row = self._one("select * from ask_threads where id=?", (tid,))
+        return dict(row) if row else None
+
+    def count_asks_since(self, client: str, since_iso: str) -> int:
+        row = self._one(
+            "select count(*) as n from ask_messages where client=? and created_at>=?",
+            (client, since_iso),
+        )
+        return int(row["n"]) if row else 0
+
+    def oldest_ask_since(self, client: str, since_iso: str) -> str | None:
+        row = self._one(
+            "select min(created_at) as t from ask_messages where client=? and created_at>=?",
+            (client, since_iso),
+        )
+        return str(row["t"]) if row and row["t"] else None
+
+    def add_ask_message(self, tid: str, client: str, question: str) -> tuple[int, int]:
+        """Reserve the next turn of a thread. Returns (message_id, seq)."""
+        with self._lock:
+            row = self._one(
+                "select coalesce(max(seq),0)+1 as n from ask_messages where thread_id=?", (tid,)
+            )
+            seq = int(row["n"]) if row else 1
+            mid = self._run(
+                "insert into ask_messages(thread_id,seq,client,question,status,created_at) "
+                "values (?,?,?,?,?,?)",
+                (tid, seq, client, question, "pending", now_iso()),
+            )
+        return mid, seq
+
+    def ask_turns(self, tid: str) -> int:
+        row = self._one("select count(*) as n from ask_messages where thread_id=?", (tid,))
+        return int(row["n"]) if row else 0
+
+    def finish_ask_message(self, mid: int, status: str, answer: dict[str, Any]) -> None:
+        self._run(
+            "update ask_messages set status=?, answer=?, finished_at=? where id=?",
+            (status, _j(answer), now_iso(), mid),
+        )
+
+    def add_ask_llm_call(self, mid: int, seq: int, request: dict[str, Any]) -> None:
+        self._run(
+            "insert into ask_llm_calls(message_id,seq,request,created_at) values (?,?,?,?)",
+            (mid, seq, _j(request), now_iso()),
+        )
+
+    def ask_llm_calls(self, mid: int) -> list[dict[str, Any]]:
+        return [
+            {"seq": r["seq"], "request": _l(r["request"])}
+            for r in self._all(
+                "select * from ask_llm_calls where message_id=? order by seq", (mid,)
+            )
+        ]
+
+    def ask_messages(self, tid: str) -> list[dict[str, Any]]:
+        out = []
+        for r in self._all("select * from ask_messages where thread_id=? order by seq", (tid,)):
+            out.append(
+                {
+                    "id": r["id"],
+                    "seq": r["seq"],
+                    "question": r["question"],
+                    "status": r["status"],
+                    "answer": _l(r["answer"]),
+                    "created_at": r["created_at"],
+                    "has_payload": bool(
+                        self._one("select 1 from ask_llm_calls where message_id=?", (r["id"],))
+                    ),
+                }
+            )
+        return out
+
+    def ask_message(self, tid: str, seq: int) -> dict[str, Any] | None:
+        return next((m for m in self.ask_messages(tid) if m["seq"] == seq), None)
 
     # ---- discoveries --------------------------------------------------------------------
     def get_discovery(self, did: str) -> dict[str, Any] | None:

@@ -65,6 +65,7 @@ if (MODE === "snapshot") {
     await page.getByText("El agente de descubrimientos corre con el backend en vivo.").waitFor();
     if (await page.getByRole("button", { name: "Analizar periodo" }).count()) throw new Error("run control shown");
     if (await rows().count()) throw new Error("rows shown");
+    if (await page.getByText("Pregúntale al agente").count()) throw new Error("ask section shown");
     if (external.length) throw new Error(`external requests: ${external.join(", ")}`);
   });
   await shoot(page, "00-snapshot-empty");
@@ -135,6 +136,39 @@ await check("2b. dossier: gate checklist and payload (404 -> nothing sent)", asy
   return `${checks} gate checks`;
 });
 await shoot(page, "02-dossier");
+
+/* The Q&A. The API of this run answers questions with a scripted fake model (api/scripts/e2e_app.py):
+   no key, nothing leaves the machine. */
+await check("2c. «Pregúntale al agente»: answer, lineage, evidence link, model payload, refusals", async () => {
+  const ask = page.getByRole("region", { name: "Pregúntale al agente" });
+  await ask.waitFor();
+  await ask.getByRole("button", { name: "¿De dónde sale esta cifra?" }).first().click();
+  await ask.getByText(/Esta cifra sale de .* viajes del periodo/).waitFor();
+  const sources = ask.getByRole("list", { name: "Fuentes de la respuesta" });
+  await sources.waitFor();
+  await sources.getByRole("button", { name: "De dónde salen los datos" }).click();
+  await ask.getByText("Tablas y columnas:").waitFor();
+  // close the evidence, then a result citation must reopen it
+  await page.getByText("¿Cómo lo comprobó? Ver evidencia").click();
+  await page.getByRole("heading", { name: "Compuerta de evidencia" }).waitFor({ state: "hidden" });
+  await sources.getByRole("button", { name: /Prueba de hipótesis/ }).click();
+  await page.getByRole("heading", { name: "Compuerta de evidencia" }).waitFor();
+  await ask.getByRole("button", { name: "Ver lo que se envió al modelo" }).click();
+  await ask.getByText(/"model": "fake-model"/).waitFor();
+  // out of scope: refused with a neutral note, never an error alert
+  const box = ask.getByLabel("Tu pregunta al agente");
+  for (const [q, reply] of [
+    ["dame los nombres de los operadores", "No entrego nombres ni datos de personas"],
+    ["¿Cuál es la capital de Francia?", "Esa pregunta no es sobre los datos de esta operación."],
+  ] as const) {
+    await box.fill(q);
+    await ask.getByRole("button", { name: "Preguntar", exact: true }).click();
+    await ask.getByText(reply).first().waitFor();
+  }
+  if (await ask.getByRole("alert").count()) throw new Error("a refusal was shown as an error");
+  await shoot(page, "02c-ask");
+  return "answer + lineage + evidence + payload + 2 refusals";
+});
 
 const detailHash = () => page.evaluate(() => window.location.hash);
 let approvedHash = "";
@@ -207,6 +241,18 @@ await check("6. Bitácora lines exist", async () => {
   await page.getByText(/descartada por/).first().waitFor();
 });
 await shoot(page, "06-bitacora");
+
+await check("7. list page: general question, collapsed by default", async () => {
+  await page.goto(`${APP}/#/descubrimientos`);
+  const trigger = page.getByText("¿Dudas sobre los datos o el método? Pregúntale al agente");
+  await trigger.waitFor();
+  if (await page.getByLabel("Tu pregunta al agente").isVisible()) throw new Error("not collapsed");
+  await trigger.click();
+  const ask = page.getByRole("region", { name: "Pregúntale al agente" });
+  await ask.getByRole("button", { name: "¿De dónde salen los datos?" }).click();
+  await ask.getByText("Los datos salen de las tablas ciclos y telemetria").waitFor();
+  await shoot(page, "07-ask-general");
+});
 
 step(consoleErrors.length === 0, "no uncaught page errors", consoleErrors.join(" | "));
 await browser.close();

@@ -71,5 +71,14 @@ class VerifyWindow(BaseModel):
     new_end: str
 
 
+class VerifyRange(BaseModel):
+    """Dates the source has cycles for: what a verification may ask about."""
+
+    first: str
+    last: str
+    n_cycles: int
+    source: str
+
+
 # Free-form JSON documents (same shapes as app/src/data/*.json plus `meta`).
 JsonDoc = dict[str, Any]

@@ -42,6 +42,8 @@ export interface AgentStatus {
   run_id: string | null;
   /** False when the server runs without the agent (DISCOVERY_AGENT_ENABLED=false) or in snapshot. */
   agent_enabled: boolean;
+  /** True when the server can answer questions (agent on, questions on, model key present). */
+  ask_enabled: boolean;
 }
 
 export interface Discovery {
@@ -181,6 +183,7 @@ export function parseStatus(raw: unknown): AgentStatus {
     message: str(s.message),
     run_id: str(s.run_id),
     agent_enabled: s.agent_enabled !== false,
+    ask_enabled: s.ask_enabled === true,
   };
 }
 

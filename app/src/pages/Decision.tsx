@@ -29,7 +29,6 @@ import {
   Callout,
   Certainty as CertaintyMark,
   Disclosure,
-  EmptyState,
   OptionSelect,
   PageHead,
   Severity,
@@ -54,7 +53,6 @@ import {
   ChevronRight,
   CircleCheck,
   Lock,
-  Upload,
 } from "lucide-react";
 import { useId, useRef, useState, type ReactNode } from "react";
 import { ComparisonView } from "../components/Comparison";
@@ -100,7 +98,7 @@ import { fmt0, fmt1, fmtDate, formatKpi, kt } from "../lib/format";
 import { CASE_SRC } from "../lib/sources";
 import { hashParam, useRole } from "../lib/store";
 import { CASE_METRIC, type Comparison } from "../verify/compare";
-import { runAsync } from "../verify/client";
+import { MeasureBlock } from "../components/MeasureBlock";
 import { CaseChart } from "./CaseCharts";
 
 const demo = demoLoop as {
@@ -991,34 +989,8 @@ function MeasurePhase({
   const intervention = loops[id]?.intervention;
   const saved = loops[id]?.measurement;
   const [cutoff, setCutoff] = useState(intervention?.from || demo.cutoff);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [result, setResult] = useState<{ c: Comparison; name: string } | null>(
-    null,
-  );
   const demoResult = demo.results[id];
-  const cutoffId = useId();
   const d = decisionFor(id);
-
-  const load = async (f: File | undefined) => {
-    if (!f || !metric) return;
-    setBusy(true);
-    setError("");
-    try {
-      const c = await runAsync<Comparison>({
-        kind: "compare",
-        text: await f.text(),
-        name: f.name,
-        cutoff,
-        metric,
-      });
-      setResult({ c, name: f.name });
-    } catch (e) {
-      setError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
 
   return (
     <>
@@ -1040,101 +1012,26 @@ function MeasurePhase({
             cárguelo en el <a href="#/verificador">verificador</a>.
           </Callout>
         ) : (
-          <div className="grid gap-3">
-            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-              <Field label="Inicio de la intervención" htmlFor={cutoffId}>
-                <Input
-                  id={cutoffId}
-                  type="date"
-                  value={cutoff}
-                  onChange={(e) => setCutoff(e.target.value)}
-                />
-              </Field>
-              <Button
-                asChild
-                variant="outline"
-                className="cursor-pointer has-[:focus-visible]:ring-[3px] has-[:focus-visible]:ring-ring/50"
-              >
-                <label>
-                  <Upload aria-hidden="true" />
-                  Cargar ciclos
-                  <input
-                    type="file"
-                    accept=".csv,text/csv"
-                    className="sr-only"
-                    aria-label="Archivo CSV de ciclos"
-                    onChange={(e) => {
-                      void load(e.target.files?.[0]);
-                      e.target.value = "";
-                    }}
-                  />
-                </label>
-              </Button>
-              <p className="small muted sm:pb-2">
-                CSV de ciclos · se procesa en este navegador, no se envía a
-                ningún servidor.
-              </p>
-            </div>
-            <Disclosure title="Cómo se compara">
-              <p className="small max-w-[68ch]">
-                Brecha separa el CSV en la fecha de inicio y compara el antes y
-                el después en condiciones comparables: misma franja horaria,
-                rutas, volquetes activos y mezcla de material.
-              </p>
-            </Disclosure>
-            {busy && (
-              <p role="status" className="small">
-                Comparando…
-              </p>
-            )}
-            {error && (
-              <p role="alert" className="small font-medium text-destructive">
-                {error}
-              </p>
-            )}
-            {result && (
-              <div className="grid gap-5">
-                <h3>Resultado con {result.name}</h3>
-                <ComparisonView c={result.c} />
-                <div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      setStage(
-                        id,
-                        "measurement",
-                        {
-                          comparison: result.c,
-                          source: result.name,
-                          date: TODAY,
-                        },
-                        {
-                          stage: "medicion",
-                          role: intervention?.owner ?? "gerente",
-                          what: `Medición: ${result.c.verdictLabel}`,
-                          why: `${result.name}, corte ${cutoff}`,
-                        },
-                      )
-                    }
-                  >
-                    Guardar medición
-                  </Button>
-                </div>
-              </div>
-            )}
-            {saved && !result && (
-              <div className="grid gap-5">
-                <h3>
-                  Medición guardada ({saved.source}, {fmtDate(saved.date)})
-                </h3>
-                <ComparisonView c={saved.comparison} />
-              </div>
-            )}
-            {!saved && !result && (
-              <EmptyState title="Periodo nuevo: esperando datos. Carga ciclos para ver el «después»." />
-            )}
-          </div>
+          <MeasureBlock
+            metric={metric}
+            cutoff={cutoff}
+            onCutoff={setCutoff}
+            saved={saved}
+            saveLabel="Guardar medición"
+            onSave={(c, source, why) =>
+              setStage(
+                id,
+                "measurement",
+                { comparison: c, source, date: TODAY },
+                {
+                  stage: "medicion",
+                  role: intervention?.owner ?? "gerente",
+                  what: `Medición: ${c.verdictLabel}`,
+                  why,
+                },
+              )
+            }
+          />
         )}
       </section>
 
@@ -1169,7 +1066,7 @@ export function LearnSection({
   onRestart: () => void;
   /** Called after the cycle is closed (discovery-based decisions report it to the server). */
   onClosed?: (verdict: LearningVerdict, rationale: string, role: RoleId) => void;
-  /** Replaces the "measured result" sentence when there is no CSV comparison. */
+  /** Replaces the "measured result" sentence when there is no measured comparison. */
   resultText?: string;
 }) {
   const { loops, setStage, restart } = useLoop();

@@ -291,6 +291,28 @@
         }
       }
     },
+    "/api/v1/verify/range": {
+      "get": {
+        "tags": [
+          "data"
+        ],
+        "summary": "First and last day with cycles: the dates a verification can ask about",
+        "description": "Read-only and cheap (answered from the cached KPIs). Lets the app propose a sensible 'before' and 'after' period and tell when the 'after' data does not exist yet.",
+        "operationId": "verify_range_api_v1_verify_range_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/VerifyRange"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/datasets": {
       "get": {
         "tags": [
@@ -405,6 +427,191 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CaseOut"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/ask": {
+      "post": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Ask Agent",
+        "operationId": "ask_agent_api_v1_discoveries_ask_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AskIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ask Agent Api V1 Discoveries Ask Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/lineage/{topic}": {
+      "get": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Get Lineage",
+        "description": "Static data lineage of a figure or of the method (logical names only).",
+        "operationId": "get_lineage_api_v1_discoveries_lineage__topic__get",
+        "parameters": [
+          {
+            "name": "topic",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Topic"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Lineage Api V1 Discoveries Lineage  Topic  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/ask/{thread_id}": {
+      "get": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Get Ask Thread",
+        "operationId": "get_ask_thread_api_v1_discoveries_ask__thread_id__get",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Thread Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Ask Thread Api V1 Discoveries Ask  Thread Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/ask/{thread_id}/{seq}/payload": {
+      "get": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Get Ask Payload",
+        "operationId": "get_ask_payload_api_v1_discoveries_ask__thread_id___seq__payload_get",
+        "parameters": [
+          {
+            "name": "thread_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Thread Id"
+            }
+          },
+          {
+            "name": "seq",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Seq"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Ask Payload Api V1 Discoveries Ask  Thread Id   Seq  Payload Get"
                 }
               }
             }
@@ -675,6 +882,46 @@
   },
   "components": {
     "schemas": {
+      "AskIn": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "discovery_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^[A-Za-z0-9-]{1,40}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Discovery Id"
+          },
+          "thread_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "pattern": "^ask-[0-9a-f]{10}$"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Thread Id"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "AskIn"
+      },
       "CaseId": {
         "type": "string",
         "enum": [
@@ -1080,6 +1327,35 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VerifyRange": {
+        "properties": {
+          "first": {
+            "type": "string",
+            "title": "First"
+          },
+          "last": {
+            "type": "string",
+            "title": "Last"
+          },
+          "n_cycles": {
+            "type": "integer",
+            "title": "N Cycles"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          }
+        },
+        "type": "object",
+        "required": [
+          "first",
+          "last",
+          "n_cycles",
+          "source"
+        ],
+        "title": "VerifyRange",
+        "description": "Dates the source has cycles for: what a verification may ask about."
       },
       "VerifyWindow": {
         "properties": {

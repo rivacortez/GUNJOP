@@ -560,18 +560,38 @@ export function RadioChoices<T extends string>({
   );
 }
 
-/** Collapsible detail (shadcn Accordion) in place of <details>. */
+/** Collapsible detail (shadcn Accordion) in place of <details>. Pass `open` + `onOpenChange`
+    to control it (e.g. a citation that opens the evidence). */
 export function Disclosure({
   title,
   children,
   className,
+  open,
+  onOpenChange,
+  id,
 }: {
   title: ReactNode;
   children: ReactNode;
   className?: string;
+  open?: boolean;
+  onOpenChange?: (open: boolean) => void;
+  id?: string;
 }) {
+  const controlled =
+    open === undefined
+      ? {}
+      : {
+          value: open ? "d" : "",
+          onValueChange: (v: string) => onOpenChange?.(v === "d"),
+        };
   return (
-    <Accordion type="single" collapsible className={cn("w-full", className)}>
+    <Accordion
+      id={id}
+      type="single"
+      collapsible
+      className={cn("w-full", className)}
+      {...controlled}
+    >
       <AccordionItem value="d" className="border-0">
         <AccordionTrigger className="w-fit flex-none justify-start gap-1 py-1.5 text-[13px] font-medium text-primary">
           {title}

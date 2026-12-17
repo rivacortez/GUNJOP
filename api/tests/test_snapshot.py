@@ -96,6 +96,13 @@ def test_verify_validates_input(snapshot_client: TestClient, q: dict[str, str]) 
     assert "drop table" not in r.text  # input is never echoed
 
 
+def test_verify_range_comes_from_the_stored_kpis(snapshot_client: TestClient) -> None:
+    body = snapshot_client.get(P + "/verify/range").json()
+    assert body["source"] == "snapshot"
+    assert body["first"] <= body["last"]
+    assert body["n_cycles"] > 0
+
+
 def test_verify_windows_lists_the_stored_periods(snapshot_client: TestClient) -> None:
     w = snapshot_client.get(P + "/verify/windows").json()
     assert {x["kpi"] for x in w} >= {"relevo_return_min", "register_gap_pct"}

@@ -6,7 +6,7 @@ from typing import Annotated, Any, Literal
 from fastapi import APIRouter, HTTPException, Query, Request
 from fastapi.responses import JSONResponse
 
-from ..schemas import VerifyWindow
+from ..schemas import VerifyRange, VerifyWindow
 from ..service import DataService, SnapshotUnavailableError
 from ..source import SourceUnavailableError
 
@@ -103,3 +103,19 @@ def verify(
 )
 def verify_windows(request: Request) -> list[dict[str, Any]]:
     return _service(request).demo_windows()
+
+
+@router.get(
+    "/verify/range",
+    response_model=VerifyRange,
+    summary="First and last day with cycles: the dates a verification can ask about",
+    description=(
+        "Read-only and cheap (answered from the cached KPIs). Lets the app propose a sensible "
+        "'before' and 'after' period and tell when the 'after' data does not exist yet."
+    ),
+)
+def verify_range(request: Request) -> dict[str, Any]:
+    try:
+        return _service(request).verify_range()
+    except SourceUnavailableError as exc:
+        raise _unavailable(exc) from exc

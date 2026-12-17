@@ -11,7 +11,7 @@
 1. **Inicio**: lee la decisión #1 y pulsa **Tomar la decisión**.
 2. **Descubrimientos**: revisa lo que encontró el agente y abre uno con **Ver evidencia y decidir →**.
 3. **Decisión**: registra qué decides (Decidir), cómo lo harás (Ejecutar) y cómo lo medirás (Medir).
-4. **Medir**: carga ciclos nuevos y mira si el indicador mejoró.
+4. **Medir**: la app lee el «después» de la base y te dice si el indicador mejoró.
 
 > Todas las cifras son agregadas y de un periodo histórico (15 ago – 14 set 2026). La app no está conectada a una operación activa.
 
@@ -84,8 +84,11 @@
 
 - Abres **¿Cómo lo comprobó? Ver evidencia** para ver la compuerta de evidencia y, si hubo modelo, lo que se le envió.
 - Con el servidor local conectado aparece **Analizar periodo** (desde/hasta opcionales, luego **Iniciar análisis**) para pedir un nuevo análisis.
+- Al pie de la lista, **¿Dudas sobre los datos o el método? Pregúntale al agente** (cerrado por defecto) acepta preguntas generales sobre los datos y el método.
 
 ![Descubrimientos: detalle](screenshots/vista-descubrimiento-detalle.png)
+
+**Cómo preguntarle al agente.** En el detalle, bajo **Qué te propone el agente**, está **Pregúntale al agente**: elige una pregunta sugerida (¿De dónde sale esta cifra?, ¿Qué análisis hiciste?, ¿Qué explicaciones descartaste?, ¿Qué tan seguro es?) o escribe la tuya (hasta 500 caracteres). Cada respuesta trae sus fuentes: una prueba o el hallazgo abre la evidencia, una fuente muestra de qué tablas y columnas sale la cifra, y un método lleva a la página Método. Si algo queda fuera de alcance, verás una nota neutral con lo que sí puede responder. Sin el backend local en vivo, la sección dice solo eso y no muestra el campo.
 
 **Qué valor aporta**
 
@@ -184,19 +187,19 @@
 
 **Qué ves**
 
-- **Carga el periodo nuevo** y, tras cargarlo, **Indicadores contra su meta**.
+- **Verificar con los datos de la base**: eliges el indicador y la app propone el antes (primer tramo de los datos) y el después (segundo tramo). Luego, **Indicadores contra su meta**.
+- Debajo, plegado, **¿No tienes conexión a la base?** con la carga de un CSV.
 
 **Qué haces aquí**
 
-- Pulsas **Cargar ciclos** (o arrastras tu CSV).
-- Con el archivo cargado: **Descargar resultado** o **Quitar periodo**.
-- Abres **Cómo obtener el archivo** si no sabes cómo exportarlo.
+- Eliges el indicador y pulsas **Verificar**. Si necesitas otras fechas, abres **Cambiar fechas**.
+- Sin conexión a la base: abres **Carga un CSV de ciclos**, pulsas **Cargar ciclos** (o arrastras el archivo) y después **Descargar resultado** o **Quitar periodo**. Con **Cómo obtener el archivo** ves cómo exportarlo.
 
 **Qué valor aporta**
 
 - Despacho y responsables comprueban si un cambio funcionó, con las mismas definiciones del análisis original.
-- Tu archivo se calcula en el navegador y no se envía a ningún servidor.
-- Si el servidor está conectado aparece además **Verificar contra la base** (solo lectura).
+- El después sale de la base en solo lectura: sin exportar ni cargar archivos. Si la base aún no tiene datos posteriores a una fecha, la app lo dice.
+- Sin conexión en vivo solo está la opción del CSV; en ese caso el archivo se calcula en el navegador y no se envía a ningún servidor.
 
 ---
 
@@ -262,11 +265,11 @@
 
 - Un caso (por ejemplo, el Caso 002 del relevo) con tres fases: **Decidir**, **Ejecutar**, **Medir**. Ejecutar y Medir aparecen bloqueadas hasta cumplir la anterior («Primero registra la decisión.»).
 
-| Fase         | Qué haces                                                                                                            | Botón                                                                |
-| ------------ | -------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------- |
-| **Decidir**  | Lees la evidencia, eliges Aprobar, Postergar o Rechazar y escribes la justificación (mínimo 10 caracteres)           | **Registrar decisión**                                               |
-| **Ejecutar** | Revisas pasos y condiciones, ajustas el piloto si hay control (relevo) y defines procedimiento, responsable y fechas | **Copiar propuesta**, **Registrar intervención**                     |
-| **Medir**    | Cargas ciclos nuevos para comparar con la línea base y decides qué hacer con la intervención                         | **Cargar ciclos**, **Cerrar el ciclo**, **Empezar una nueva vuelta** |
+| Fase         | Qué haces                                                                                                                     | Botón                                                                                  |
+| ------------ | ----------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| **Decidir**  | Lees la evidencia, eliges Aprobar, Postergar o Rechazar y escribes la justificación (mínimo 10 caracteres)                    | **Registrar decisión**                                                                 |
+| **Ejecutar** | Revisas pasos y condiciones, ajustas el piloto si hay control (relevo) y defines procedimiento, responsable y fechas          | **Copiar propuesta**, **Registrar intervención**                                       |
+| **Medir**    | Indicas cuándo empezó el cambio y pulsas **Verificar**: la app compara con la base el antes y el después, y decides qué hacer | **Verificar**, **Guardar medición**, **Cerrar el ciclo**, **Empezar una nueva vuelta** |
 
 **Qué valor aporta**
 

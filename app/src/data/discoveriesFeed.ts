@@ -15,12 +15,16 @@ import {
   type FeedbackBody,
   type Revision,
 } from "../domain/discoveries";
+import { parseAskReply, type AskReply } from "../domain/ask";
 import {
+  fetchAskPayload,
+  fetchLineage,
   fetchDiscoveries,
   fetchDiscoveryDossier,
   fetchDiscoveryPayload,
   fetchDiscoveryRun,
   isLocalApi,
+  postAsk,
   postDiscoveryFeedback,
   postDiscoveryRun,
 } from "./remote";
@@ -94,6 +98,30 @@ export async function startRun(range: { from?: string; to?: string; force?: bool
 export async function loadRun(runId: string): Promise<RunInfo> {
   return parseRun(await fetchDiscoveryRun(API_URL, runId));
 }
+
+/** Asks the agent. Resolves with the parsed reply or with one Spanish-ready failure: the
+    caller words it with askErrorMessage(status, detail). Never throws. */
+export async function sendAsk(body: {
+  question: string;
+  discovery_id?: string;
+  thread_id?: string;
+}): Promise<
+  | { ok: true; reply: AskReply }
+  | { ok: false; status: number | null; detail: string }
+> {
+  if (!canWrite()) return { ok: false, status: null, detail: "" };
+  const r = await postAsk(API_URL, body, { token: TOKEN });
+  if (!r.ok) return { ok: false, status: r.status, detail: r.detail };
+  const reply = parseAskReply(r.data);
+  return reply
+    ? { ok: true, reply }
+    : { ok: false, status: 200, detail: "respuesta inválida" };
+}
+/** What was sent to the model for one answer (404 when nothing was). */
+export const loadAskPayload = (threadId: string, seq: number): Promise<unknown> =>
+  fetchAskPayload(API_URL, threadId, seq);
+export const loadLineage = (topic: string): Promise<unknown> =>
+  fetchLineage(API_URL, topic);
 
 function subscribe(l: () => void) {
   listeners.add(l);

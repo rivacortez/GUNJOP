@@ -142,7 +142,7 @@ flowchart LR
 | **La decisión como unidad** | Qué sabemos → por qué importa → cómo lo sabemos → qué hacer → beneficio → cómo verificarlo                        |
 | **Home por rol**            | Gerente, jefe de guardia, despachador, planta, mantenimiento, planificador y operador ven lo que les toca decidir |
 | **Verificador**             | Compara dos periodos (antes y después de un cambio) y responde si el cambio funcionó. Detalle de veredictos abajo |
-| **Privacidad**              | El CSV crudo se procesa en un Web Worker del navegador y nunca sale de él                                         |
+| **Después por la base**      | El «después» se lee de la base en solo lectura (`GET /verify`, `GET /verify/range`); el CSV queda como alternativa plegada, procesada en un Web Worker |
 
 **Los cinco veredictos del verificador**, en palabras de operación:
 
@@ -186,7 +186,7 @@ Lo **construido** (la fuente de datos es de solo lectura; el agente escribe solo
 
 ```mermaid
 flowchart LR
-    CSV["CSV crudo del usuario"] --> W
+    CSV["CSV (alternativa sin conexión a la base)"] --> W
     subgraph B["Navegador"]
         SPA["SPA Vite + React + TS"]
         W["Web Worker<br/>verificador"]
@@ -262,6 +262,7 @@ Sin `OPENAI_API_KEY` corre con un planificador determinístico y texto de planti
 | Capa                  | Medida                                                                                                                                                                                                                                                                                                                                                     |
 | --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Solo lectura, 3 capas | Usuario de BD sin permisos de escritura · transacción `default_transaction_read_only` · API de solo lectura salvo 2 POST locales del agente (otros métodos: 405)                                                                                                                                                                                           |
+| Preguntas al agente   | `POST /discoveries/ask`: mismas protecciones que los otros POST, 6 preguntas/min y 60/día, 500 caracteres, solo herramientas de lectura, filtro de alcance, guardia de números y citas verificadas; se rechazan datos de personas, credenciales y acciones. Ver [docs/agente.md](docs/agente.md#preguntas-al-agente). Variables `ASK_*` en [api/README.md](api/README.md) |
 | POST del agente       | Solo modo live, cliente loopback, `Origin` en la lista permitida, `X-Brecha-Token` opcional; escriben en SQLite local, nunca en la fuente                                                                                                                                                                                                                  |
 | Credenciales          | Ninguna en el repo ni en la nube; la contraseña vive en pgpass y la escribió el autor en su terminal; la clave de OpenAI solo en tu terminal                                                                                                                                                                                                               |
 | Datos                 | Los datos crudos nunca se publican; solo agregados, sin nombres de operadores, GPS ni filas                                                                                                                                                                                                                                                                |

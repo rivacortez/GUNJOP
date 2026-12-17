@@ -32,7 +32,7 @@ Roles con home propio: gerente, jefe_guardia, despachador, planta, mantenimiento
 
 ### API
 
-Rutas bajo `/api/v1`: `health`, `data/app`, `data/kpis`, `data/demo-loop`, `verify` y `verify/windows`, `datasets`, `cases` y `discoveries`. Todas son GET salvo dos POST del agente (abajo); cualquier otro método responde 405. Contrato en `api/openapi.json`. Detalle: [api/README.md](../api/README.md).
+Rutas bajo `/api/v1`: `health`, `data/app`, `data/kpis`, `data/demo-loop`, `verify`, `verify/range` y `verify/windows`, `datasets`, `cases` y `discoveries`. Todas son GET salvo dos POST del agente (abajo); cualquier otro método responde 405. Contrato en `api/openapi.json`. Detalle: [api/README.md](../api/README.md).
 
 ## El agente de descubrimientos
 

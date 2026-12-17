@@ -1,8 +1,6 @@
-import { useEffect, useMemo, useRef, useState } from "react";
-import { FileCheck2, Lock, Upload } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import { FileCheck2, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
-import { Input } from "@/components/ui/input";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -24,7 +22,7 @@ import {
   type Tone,
 } from "../components/brecha";
 import { ChartFrame, LineChart } from "../components/charts";
-import { ComparisonView } from "../components/Comparison";
+import { LiveVerify } from "../components/LiveVerify";
 import { plainWords } from "../lib/plain";
 import { fmtRange } from "../lib/range";
 import {
@@ -38,17 +36,12 @@ import {
 } from "../data";
 import { fmt0, formatKpi } from "../lib/format";
 import { download } from "../lib/store";
-import { API_URL } from "../data/source";
-import {
-  fetchVerify,
-  fetchWindows,
-  verifyErrorMessage,
-  type Meta,
-  type VerifyWindow,
-} from "../data/remote";
 import { runAsync } from "../verify/client";
-import { METRICS, type Comparison, type MetricId } from "../verify/compare";
+import { METRICS, type MetricId } from "../verify/compare";
+import { splitHalves } from "../verify/periods";
 
+/** Indicators the base can verify (the four with a before/after method). */
+const SERVER_METRICS = Object.keys(METRICS) as MetricId[];
 const KPI_IDS = Object.keys(catalogue) as KpiId[];
 const WEEKLY_KPIS = KPI_IDS.filter((k) => catalogue[k].requires === "ciclos");
 
@@ -155,6 +148,8 @@ export default function Verifier() {
   const [error, setError] = useState("");
   const [over, setOver] = useState(false);
   const [kpi, setKpi] = useState<KpiId>("register_gap_pct");
+  const [csvOpen, setCsvOpen] = useState(false);
+  const live = DATA_SOURCE.mode === "live";
   const fileRef = useRef<HTMLInputElement>(null);
 
   const load = async (f: File | undefined) => {
@@ -206,167 +201,197 @@ export default function Verifier() {
       <PageHead
         eyebrow="Verificador de impacto"
         title="¿Funcionó lo que hicimos?"
-        lede="Compara cada indicador con su meta y con un periodo nuevo. El «después» solo aparece cuando cargas ciclos nuevos."
+        lede="Compara cada indicador con su meta y con un periodo nuevo, leído directamente de la base."
       />
 
+      {live && (
+        <Panel variant="plain" aria-labelledby="v-server">
+          <h2 id="v-server">Verificar con los datos de la base</h2>
+          <p className="sub">
+            Elige el indicador: la base compara el primer y el segundo tramo de
+            sus datos con el mismo método de siempre.
+          </p>
+          <LiveVerify metrics={SERVER_METRICS} suggest={splitHalves} />
+        </Panel>
+      )}
+
       <Panel variant="plain" aria-labelledby="v-load">
-        <h2 id="v-load">Carga el periodo nuevo</h2>
-        <div
-          className={`no-print flex flex-col gap-3 rounded-xl border-[1.5px] border-dashed p-4 sm:flex-row sm:items-center ${over ? "border-primary bg-accent" : "border-input"}`}
-          onDragOver={(e) => {
-            e.preventDefault();
-            setOver(true);
-          }}
-          onDragLeave={() => setOver(false)}
-          onDrop={(e) => {
-            e.preventDefault();
-            setOver(false);
-            void load(e.dataTransfer.files[0]);
-          }}
-        >
-          <Upload aria-hidden="true" className="size-6 shrink-0 text-primary" />
-          <div className="min-w-0 flex-1">
-            <p className="font-semibold">
-              Arrastra aquí tu CSV de ciclos o elige el archivo
-            </p>
-            <p className="small muted">
-              .csv o .json (el que genera verify.py)
-            </p>
-          </div>
-          <Button
-            type="button"
-            variant={result ? "outline" : "default"}
-            className="min-h-11 w-full sm:w-auto"
-            onClick={() => fileRef.current?.click()}
-          >
-            Cargar ciclos
-          </Button>
-          <input
-            ref={fileRef}
-            type="file"
-            aria-label="Archivo del periodo nuevo (.csv o .json)"
-            accept=".csv,text/csv,.json,application/json"
-            className="sr-only"
-            tabIndex={-1}
-            onChange={(e) => {
-              void load(e.target.files?.[0]);
-              e.target.value = "";
-            }}
-          />
-        </div>
-        <p className="small flex items-start gap-2 text-muted-foreground">
-          <Lock aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-          <span>
-            Tu archivo no sale de este navegador: se calcula aquí mismo y no se
-            envía a ningún servidor.
-          </span>
-        </p>
-        {busy && (
-          <p role="status" className="small">
-            Calculando indicadores…
+        <h2 id="v-load">
+          {live ? "¿No tienes conexión a la base?" : "Verificar con un CSV"}
+        </h2>
+        {!live && (
+          <p className="small muted">
+            Para verificar directo con la base se necesita la conexión en vivo;
+            mientras tanto, carga un CSV de ciclos.
           </p>
         )}
-        {error && (
-          <Callout tone="warn">
-            <span role="alert" className="font-medium text-destructive">
-              {error}
-            </span>
-          </Callout>
-        )}
-        {result && (
-          <div className="grid gap-3 rounded-lg bg-muted p-4">
-            <p
-              role="status"
-              className="flex items-center gap-2 text-sm font-semibold"
+        <Disclosure
+          title="Carga un CSV de ciclos"
+          open={csvOpen || !live || !!result}
+          onOpenChange={setCsvOpen}
+        >
+          <div className="grid gap-4">
+            <div
+              className={`no-print flex flex-col gap-3 rounded-xl border-[1.5px] border-dashed p-4 sm:flex-row sm:items-center ${over ? "border-primary bg-accent" : "border-input"}`}
+              onDragOver={(e) => {
+                e.preventDefault();
+                setOver(true);
+              }}
+              onDragLeave={() => setOver(false)}
+              onDrop={(e) => {
+                e.preventDefault();
+                setOver(false);
+                void load(e.dataTransfer.files[0]);
+              }}
             >
-              <FileCheck2 aria-hidden="true" className="size-4 text-primary" />
-              Periodo cargado
-            </p>
-            <dl className="tnum m-0 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
-              <div>
-                <dt className="small muted">Periodo</dt>
-                <dd className="m-0">
-                  {fmtRange(result.period.from, result.period.to)}
-                </dd>
+              <Upload
+                aria-hidden="true"
+                className="size-6 shrink-0 text-primary"
+              />
+              <div className="min-w-0 flex-1">
+                <p className="font-semibold">
+                  Arrastra aquí tu CSV de ciclos o elige el archivo
+                </p>
+                <p className="small muted">
+                  .csv o .json (el que genera verify.py)
+                </p>
               </div>
-              <div>
-                <dt className="small muted">Ciclos</dt>
-                <dd className="m-0">{fmt0(result.overall.n_cycles)}</dd>
-              </div>
-              <div>
-                <dt className="small muted">Origen</dt>
-                <dd className="m-0">
-                  {result.label || "sin etiqueta"} ·{" "}
-                  {result.source === "browser" ? "este navegador" : "verify.py"}
-                </dd>
-              </div>
-              {match && match.same === match.keys && (
-                <div>
-                  <dt className="small muted">Control</dt>
-                  <dd className="m-0">
-                    Reproduce la línea base ({match.keys} de {match.keys})
-                  </dd>
-                </div>
-              )}
-            </dl>
-            <div className="row">
               <Button
-                variant="outline"
                 type="button"
-                className="min-h-11"
-                onClick={() =>
-                  download(
-                    "brecha-kpis.json",
-                    JSON.stringify(
-                      { ...result, catalogue: undefined },
-                      null,
-                      2,
-                    ),
-                  )
-                }
+                variant={live ? "outline" : result ? "outline" : "default"}
+                className="min-h-11 w-full sm:w-auto"
+                onClick={() => fileRef.current?.click()}
               >
-                Descargar resultado
+                Cargar ciclos
               </Button>
-              <Button
-                variant="ghost"
-                type="button"
-                className="min-h-11"
-                onClick={() => setResult(null)}
-              >
-                Quitar periodo
-              </Button>
+              <input
+                ref={fileRef}
+                type="file"
+                aria-label="Archivo del periodo nuevo (.csv o .json)"
+                accept=".csv,text/csv,.json,application/json"
+                className="sr-only"
+                tabIndex={-1}
+                onChange={(e) => {
+                  void load(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
             </div>
+            <p className="small muted">
+              El archivo se calcula en este navegador; no se envía a ningún
+              servidor.
+            </p>
+            {busy && (
+              <p role="status" className="small">
+                Calculando indicadores…
+              </p>
+            )}
+            {error && (
+              <Callout tone="warn">
+                <span role="alert" className="font-medium text-destructive">
+                  {error}
+                </span>
+              </Callout>
+            )}
+            {result && (
+              <div className="grid gap-3 rounded-lg bg-muted p-4">
+                <p
+                  role="status"
+                  className="flex items-center gap-2 text-sm font-semibold"
+                >
+                  <FileCheck2
+                    aria-hidden="true"
+                    className="size-4 text-primary"
+                  />
+                  Periodo cargado
+                </p>
+                <dl className="tnum m-0 grid grid-cols-2 gap-x-6 gap-y-2 text-sm sm:grid-cols-4">
+                  <div>
+                    <dt className="small muted">Periodo</dt>
+                    <dd className="m-0">
+                      {fmtRange(result.period.from, result.period.to)}
+                    </dd>
+                  </div>
+                  <div>
+                    <dt className="small muted">Ciclos</dt>
+                    <dd className="m-0">{fmt0(result.overall.n_cycles)}</dd>
+                  </div>
+                  <div>
+                    <dt className="small muted">Origen</dt>
+                    <dd className="m-0">
+                      {result.label || "sin etiqueta"} ·{" "}
+                      {result.source === "browser"
+                        ? "este navegador"
+                        : "verify.py"}
+                    </dd>
+                  </div>
+                  {match && match.same === match.keys && (
+                    <div>
+                      <dt className="small muted">Control</dt>
+                      <dd className="m-0">
+                        Reproduce la línea base ({match.keys} de {match.keys})
+                      </dd>
+                    </div>
+                  )}
+                </dl>
+                <div className="row">
+                  <Button
+                    variant="outline"
+                    type="button"
+                    className="min-h-11"
+                    onClick={() =>
+                      download(
+                        "brecha-kpis.json",
+                        JSON.stringify(
+                          { ...result, catalogue: undefined },
+                          null,
+                          2,
+                        ),
+                      )
+                    }
+                  >
+                    Descargar resultado
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    type="button"
+                    className="min-h-11"
+                    onClick={() => setResult(null)}
+                  >
+                    Quitar periodo
+                  </Button>
+                </div>
+              </div>
+            )}
+            <Disclosure title="Cómo obtener el archivo">
+              <ul className="plain small">
+                <li>
+                  CSV: exporta la tabla de ciclos del periodo nuevo con las
+                  mismas columnas (<code>toneladas</code>,{" "}
+                  <code>toneladas_reales</code>, <code>descarga</code>,{" "}
+                  <code>frente</code>, <code>llega_carguio</code>,{" "}
+                  <code>sale_vacio</code>, <code>fin</code>).
+                </li>
+                <li>
+                  JSON con telemetría:{" "}
+                  <code>
+                    python analysis/verify.py --db --from AAAA-MM-DD --to
+                    AAAA-MM-DD --out kpis.json
+                  </code>{" "}
+                  (conexión de solo lectura configurada localmente).
+                </li>
+                <li>
+                  Desde un CSV:{" "}
+                  <code>
+                    python analysis/verify.py --csv ciclos.csv --out kpis.json
+                  </code>
+                  . Navegador y script usan las mismas definiciones.
+                </li>
+              </ul>
+            </Disclosure>
           </div>
-        )}
-        <Disclosure title="Cómo obtener el archivo">
-          <ul className="plain small">
-            <li>
-              CSV: exporta la tabla de ciclos del periodo nuevo con las mismas
-              columnas (<code>toneladas</code>, <code>toneladas_reales</code>,{" "}
-              <code>descarga</code>, <code>frente</code>,{" "}
-              <code>llega_carguio</code>, <code>sale_vacio</code>,{" "}
-              <code>fin</code>).
-            </li>
-            <li>
-              JSON con telemetría:{" "}
-              <code>
-                python analysis/verify.py --db --from AAAA-MM-DD --to AAAA-MM-DD
-                --out kpis.json
-              </code>{" "}
-              (conexión de solo lectura configurada localmente).
-            </li>
-            <li>
-              Desde un CSV:{" "}
-              <code>
-                python analysis/verify.py --csv ciclos.csv --out kpis.json
-              </code>
-              . Navegador y script usan las mismas definiciones.
-            </li>
-          </ul>
         </Disclosure>
       </Panel>
-
-      {DATA_SOURCE.mode !== "bundled" && <ServerVerify />}
 
       <Panel variant="plain" aria-labelledby="v-table">
         <h2 id="v-table">Indicadores contra su meta</h2>
@@ -381,7 +406,13 @@ export default function Verifier() {
         </p>
         <Src k={["baseline", "catalogue"]} />
         {!result && (
-          <EmptyState title="Aún no hay periodo nuevo: carga ciclos arriba para ver el «después»." />
+          <EmptyState
+            title={
+              live
+                ? "Verifica un indicador arriba para ver su «después»."
+                : "Aún no hay periodo nuevo: carga un CSV de ciclos para ver el «después»."
+            }
+          />
         )}
         <div className="table-wrap">
           <Table>
@@ -610,219 +641,4 @@ function buildSeries(kpi: KpiId, result: KpiResult | null) {
         maxN * 0.6,
     ),
   };
-}
-
-/* ---------- live verification against the read-only API ---------- */
-const SERVER_METRICS = Object.keys(METRICS) as MetricId[];
-const MONTHS = [
-  "ene",
-  "feb",
-  "mar",
-  "abr",
-  "may",
-  "jun",
-  "jul",
-  "ago",
-  "set",
-  "oct",
-  "nov",
-  "dic",
-];
-const day = (iso: string) => {
-  const [, m, d] = iso.split("-");
-  return `${Number(d)} ${MONTHS[Number(m) - 1] ?? ""}`;
-};
-const range = (a: string, b: string) => `${day(a)} – ${day(b)}`;
-
-const DEFAULT_RANGES = {
-  base_start: "2026-08-15",
-  base_end: "2026-08-30",
-  new_start: "2026-08-31",
-  new_end: "2026-09-14",
-};
-type Ranges = typeof DEFAULT_RANGES;
-
-function ServerVerify() {
-  const snapshot = DATA_SOURCE.mode === "snapshot";
-  const [windows, setWindows] = useState<VerifyWindow[] | null>(
-    snapshot ? null : [],
-  );
-  const [metric, setMetric] = useState<MetricId>("relevo_return_min");
-  const [winIdx, setWinIdx] = useState(0);
-  const [ranges, setRanges] = useState<Ranges>(DEFAULT_RANGES);
-  const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
-  const [out, setOut] = useState<{ c: Comparison; meta: Meta | null } | null>(
-    null,
-  );
-
-  useEffect(() => {
-    if (!snapshot) return;
-    let live = true;
-    fetchWindows(API_URL)
-      .then((w) => live && setWindows(w))
-      .catch((e: unknown) => {
-        if (!live) return;
-        setWindows([]);
-        setError(verifyErrorMessage(e));
-      });
-    return () => {
-      live = false;
-    };
-  }, [snapshot]);
-
-  const metricOptions = useMemo(
-    () =>
-      SERVER_METRICS.filter(
-        (m) => !snapshot || windows?.some((w) => w.kpi === m),
-      ).map((m) => ({ value: m, label: plainWords(METRICS[m].label) })),
-    [snapshot, windows],
-  );
-  const metricValue = metricOptions.some((o) => o.value === metric)
-    ? metric
-    : (metricOptions[0]?.value ?? metric);
-  const kpiWindows = useMemo(
-    () => (windows ?? []).filter((w) => w.kpi === metricValue),
-    [windows, metricValue],
-  );
-  const chosen = snapshot ? kpiWindows[winIdx] : undefined;
-  const q = snapshot
-    ? chosen && { ...chosen, kpi: metricValue }
-    : { ...ranges, kpi: metricValue };
-  const valid =
-    !!q &&
-    q.base_start <= q.base_end &&
-    q.new_start <= q.new_end &&
-    [q.base_start, q.base_end, q.new_start, q.new_end].every(Boolean);
-
-  const run = async () => {
-    if (!q) return;
-    setBusy(true);
-    setError("");
-    try {
-      const { comparison, meta } = await fetchVerify(API_URL, {
-        kpi: metricValue,
-        base_start: q.base_start,
-        base_end: q.base_end,
-        new_start: q.new_start,
-        new_end: q.new_end,
-      });
-      const c = comparison as Comparison;
-      if (c?.schema !== "brecha.compare.v1") throw new Error("schema");
-      setOut({ c, meta });
-    } catch (e) {
-      setOut(null);
-      setError(verifyErrorMessage(e));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const date = (k: keyof Ranges, label: string) => (
-    <div className="grid gap-1.5">
-      <Label htmlFor={`sv-${k}`}>{label}</Label>
-      <Input
-        id={`sv-${k}`}
-        type="date"
-        value={ranges[k]}
-        onChange={(e) => setRanges({ ...ranges, [k]: e.target.value })}
-      />
-    </div>
-  );
-
-  return (
-    <Panel variant="plain" aria-labelledby="v-server">
-      <h2 id="v-server">Verificar contra la base</h2>
-      <p className="sub">
-        {snapshot
-          ? "El servidor solo puede calcular los periodos guardados en su foto fija. Elige el indicador y uno de ellos."
-          : "Elige el indicador y dos periodos: el servidor los calcula con la misma metodología del verificador."}{" "}
-        Solo se envían el indicador y las fechas; el servidor no guarda nada.
-      </p>
-      <div className="grid gap-3 sm:grid-cols-2">
-        <div className="grid gap-1.5 sm:col-span-2">
-          <Label>Indicador</Label>
-          <OptionSelect
-            ariaLabel="Indicador a verificar"
-            value={metricValue}
-            onChange={(v) => {
-              setMetric(v as MetricId);
-              setWinIdx(0);
-            }}
-            options={metricOptions}
-          />
-        </div>
-        {snapshot ? (
-          <div className="grid gap-1.5 sm:col-span-2">
-            <Label>Periodos guardados</Label>
-            <OptionSelect
-              ariaLabel="Periodos guardados en el servidor"
-              value={String(winIdx)}
-              onChange={(v) => setWinIdx(Number(v))}
-              options={
-                kpiWindows.length
-                  ? kpiWindows.map((w, i) => ({
-                      value: String(i),
-                      label: `Base ${range(w.base_start, w.base_end)} · nuevo ${range(w.new_start, w.new_end)}`,
-                    }))
-                  : [
-                      {
-                        value: "0",
-                        label: windows ? "Sin periodos guardados" : "Cargando…",
-                      },
-                    ]
-              }
-            />
-          </div>
-        ) : (
-          <>
-            {date("base_start", "Base: desde")}
-            {date("base_end", "Base: hasta")}
-            {date("new_start", "Nuevo: desde")}
-            {date("new_end", "Nuevo: hasta")}
-          </>
-        )}
-      </div>
-      <div className="row">
-        <Button
-          type="button"
-          variant="outline"
-          className="min-h-11"
-          disabled={busy || !valid}
-          onClick={() => void run()}
-        >
-          {busy ? "Calculando…" : "Verificar"}
-        </Button>
-        {!snapshot && !valid && (
-          <span className="small muted">
-            Revisa que cada periodo tenga fechas y que «desde» no sea posterior
-            a «hasta».
-          </span>
-        )}
-      </div>
-      {error && (
-        <Callout tone="warn">
-          <span role="alert" className="font-medium text-destructive">
-            {error}
-          </span>
-        </Callout>
-      )}
-      {out && (
-        <div className="grid gap-3" aria-live="polite">
-          <p className="small flex items-center gap-2 text-muted-foreground">
-            <Lock aria-hidden="true" className="size-4 shrink-0" />
-            <span>
-              <strong className="text-foreground">
-                Calculado en el servidor (solo lectura)
-              </strong>
-              {out.meta
-                ? ` · ${out.meta.source === "live" ? "base en vivo" : "foto fija"}`
-                : ""}
-            </span>
-          </p>
-          <ComparisonView c={out.c} />
-        </div>
-      )}
-    </Panel>
-  );
 }

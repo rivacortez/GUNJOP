@@ -127,6 +127,22 @@ def test_live_verify_with_too_little_data_says_so(live_client: TestClient) -> No
     assert body["verdict"] == "insuficiente"
 
 
+def test_live_verify_range_reports_the_dates_with_cycles(live_client: TestClient) -> None:
+    r = live_client.get(P + "/verify/range")
+    assert r.status_code == 200
+    body = r.json()
+    assert set(body) == {"first", "last", "n_cycles", "source"}
+    assert body["source"] == "live"
+    assert body["first"] <= body["last"]
+    assert body["n_cycles"] > 0
+    # the range is exactly what /verify can use: the whole range is accepted
+    q = {"base_start": body["first"], "base_end": body["last"]}
+    q |= {"new_start": body["first"], "new_end": body["last"]}
+    assert (
+        live_client.get(P + "/verify", params={"kpi": "relevo_return_min", **q}).status_code == 200
+    )
+
+
 # ---- privacy ------------------------------------------------------------------------
 def test_no_response_contains_operators_coordinates_or_rows(live_client: TestClient) -> None:
     urls: list[tuple[str, dict[str, str]]] = [
@@ -137,6 +153,7 @@ def test_no_response_contains_operators_coordinates_or_rows(live_client: TestCli
         ("/verify", {"kpi": "relevo_return_min", **DEMO_Q}),
         ("/verify", {"kpi": "hygiene_share_pct", **DEMO_Q}),
         ("/verify/windows", {}),
+        ("/verify/range", {}),
         ("/verify", {"kpi": "nope"}),  # error bodies too
         ("/datasets", {}),
         ("/datasets/app-data.json", {}),

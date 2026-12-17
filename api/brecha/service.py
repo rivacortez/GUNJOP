@@ -284,6 +284,18 @@ class DataService:
             )
         return out
 
+    def verify_range(self) -> dict[str, Any]:
+        """First and last day with cycles, and how many cycles there are (from the cached KPIs)."""
+        b, _ = self._fresh(False)
+        period = b.kpis.get("period") or {}
+        n = (b.kpis.get("overall") or {}).get("n_cycles") or 0
+        return {
+            "first": str(period.get("from", "")),
+            "last": str(period.get("to", "")),
+            "n_cycles": int(n),
+            "source": self.mode,
+        }
+
     def discovery_inputs(self) -> tuple[list[Row], list[Row], dict[Any, Row]]:
         """Cycles, per-truck telemetry quality and cycle features (live only, cached)."""
         b, _ = self._fresh(False)

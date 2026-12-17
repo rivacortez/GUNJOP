@@ -68,6 +68,7 @@ STATUS_KEYS = {
     "message",
     "run_id",
     "agent_enabled",
+    "ask_enabled",
 }
 LOCAL = "http://localhost:5173"
 

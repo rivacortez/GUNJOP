@@ -61,6 +61,15 @@ class Settings(BaseSettings):
     brecha_local_token: SecretStr = Field(default=SecretStr(""), repr=False)
     discovery_var_dir: Path = API_ROOT / "var"
 
+    # ---- "Pregúntale al agente" (brecha/discovery/ask.py). Active only with the agent. ----
+    ask_enabled: bool = True
+    ask_max_tool_calls: int = Field(default=6, ge=1, le=12)
+    ask_max_output_tokens: int = Field(default=1500, ge=200, le=4000)
+    ask_timeout_s: int = Field(default=60, ge=5, le=300)
+    ask_rate_per_min: int = Field(default=6, ge=1, le=60)
+    ask_rate_per_day: int = Field(default=60, ge=1, le=1000)
+    ask_max_turns: int = Field(default=10, ge=1, le=50)
+
     cors_origins: str = DEFAULT_CORS_ORIGINS  # comma separated allow-list
     data_dir: Path = Field(default=API_ROOT / "data" / "datasets")
     dataset_allowlist: str = DEFAULT_ALLOWED_DATASETS
@@ -86,6 +95,11 @@ class Settings(BaseSettings):
     def agent_active(self) -> bool:
         """The agent exists only when enabled AND reading the live source."""
         return self.is_live and self.discovery_agent_enabled
+
+    @property
+    def ask_active(self) -> bool:
+        """Questions to the agent exist only while the agent itself is active."""
+        return self.agent_active and self.ask_enabled
 
     @property
     def effective_model(self) -> str:

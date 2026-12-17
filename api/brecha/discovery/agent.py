@@ -141,6 +141,10 @@ class AgentLLM:
                 await asyncio.sleep(self.backoff_s * 2**attempt)
         raise RuntimeError("unreachable")
 
+    async def create(self, req: dict[str, Any]) -> Any:
+        """One Responses API call with our bounded retries (used by the Q&A)."""
+        return await self._create(req)
+
     async def plan(
         self,
         toolbox: ToolBox,

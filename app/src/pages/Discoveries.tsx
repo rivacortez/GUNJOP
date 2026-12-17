@@ -33,6 +33,7 @@ import {
   Severity,
   Status,
 } from "../components/brecha";
+import { AskAgent } from "../components/AskAgent";
 import { Field, RoleSelect } from "../components/form";
 import { SourceBadge } from "../components/SourceBadge";
 import {
@@ -224,6 +225,7 @@ function Feed() {
               ))}
             </ul>
           )}
+          <AskAgent />
         </>
       )}
     </div>
@@ -446,6 +448,7 @@ function Detail({ id }: { id: string }) {
     revisions: Revision[];
   } | null>(null);
   const live = view.feed.phase === "ready";
+  const [evidenceOpen, setEvidenceOpen] = useState(false);
   useRefreshWhile(live && view.counts.review > 0);
 
   useEffect(() => {
@@ -589,8 +592,28 @@ function Detail({ id }: { id: string }) {
         </div>
       </Panel>
 
-      {/* 3. How it was proven: collapsed. */}
-      <Disclosure title="¿Cómo lo comprobó? Ver evidencia">
+      {/* 3. Questions for the agent, then how it was proven (collapsed). */}
+      <AskAgent
+        discoveryId={d.id}
+        resultIds={d.result_ids}
+        onOpenEvidence={() => {
+          setEvidenceOpen(true);
+          window.setTimeout(
+            () =>
+              document
+                .getElementById("evidence")
+                ?.scrollIntoView({ behavior: "smooth", block: "start" }),
+            150,
+          );
+        }}
+      />
+
+      <Disclosure
+        id="evidence"
+        open={evidenceOpen}
+        onOpenChange={setEvidenceOpen}
+        title="¿Cómo lo comprobó? Ver evidencia"
+      >
         <p className="max-w-[78ch] text-sm">{show(d.summary)}</p>
         <Dossier d={d} revisions={dossier?.revisions ?? []} live={live} />
       </Disclosure>

@@ -45,6 +45,7 @@ The first data request runs 4 queries (~seconds); the result is cached.
 | `/data/kpis`                                             | Same shape as `kpis_baseline.json` (`overall`, `weekly`, `catalogue`, ...) plus `meta`.                                                                                                                                                                                                        |
 | `/data/demo-loop`                                        | Same shape as `demo_loop.json` plus `meta`. Live: computed from the cycles with `DEMO_CUTOFF`.                                                                                                                                                                                                 |
 | `/verify?kpi=&base_start=&base_end=&new_start=&new_end=` | Before/after verdict: the `brecha.compare.v1` object plus `meta`. `kpi` is one of `register_gap_pct`, `relevo_return_min`, `pct_over_120`, `hygiene_share_pct`; dates are `YYYY-MM-DD`, inclusive. Live: any period. Snapshot: only the stored windows (see `/verify/windows`), otherwise 409. |
+| `/verify/range`                                          | First and last day with cycles, cycle count and source. The app uses it to propose the default before/after periods and to say when the after data does not exist yet.                                                                                                                         |
 | `/verify/windows`                                        | Periods the snapshot can verify (empty in live mode).                                                                                                                                                                                                                                          |
 | `/datasets`, `/datasets/{name}`                          | The stored JSON files (allow-list).                                                                                                                                                                                                                                                            |
 | `/cases`, `/cases/{id}`                                  | Static case metadata.                                                                                                                                                                                                                                                                          |
@@ -106,14 +107,15 @@ rejected the same way.
 
 **Evidence gate** (deterministic, after the model): a finding is listed as supported only if
 existence (95 % CI excludes the null), magnitude (business threshold), consistency (same sign and
->= 25 % of the effect in both halves of the period), contradiction (>= 1 alternative explanation tested
-by stratification and none explains the effect away), reproducibility (recomputing from the stored
-params gives identical numbers), actionability (a mapped owner), novelty (checked against memory:
-`nuevo`, `actualizado` when the impact moved >= 30 %, `repetido`) and multiple comparisons
-(Benjamini-Hochberg q <= 0.05 across every hypothesis screened in the run) all hold. Failing findings are
-stored with the reason (see `GET /discoveries/{id}` and the run) and never listed. A run with nothing new
-ends in `no_findings`. Without `OPENAI_API_KEY` the same pipeline runs with a deterministic scan as
-planner and template text (`origin: "historical"`, `llm: "off"`).
+
+> = 25 % of the effect in both halves of the period), contradiction (>= 1 alternative explanation tested
+> by stratification and none explains the effect away), reproducibility (recomputing from the stored
+> params gives identical numbers), actionability (a mapped owner), novelty (checked against memory:
+> `nuevo`, `actualizado` when the impact moved >= 30 %, `repetido`) and multiple comparisons
+> (Benjamini-Hochberg q <= 0.05 across every hypothesis screened in the run) all hold. Failing findings are
+> stored with the reason (see `GET /discoveries/{id}` and the run) and never listed. A run with nothing new
+> ends in `no_findings`. Without `OPENAI_API_KEY` the same pipeline runs with a deterministic scan as
+> planner and template text (`origin: "historical"`, `llm: "off"`).
 
 **Persistence:** `api/var/brecha-agent.db` (SQLite, gitignored): runs, hypotheses, tool results,
 discoveries and revisions, human feedback, interventions, outcomes, and memory with explicit types
@@ -140,14 +142,14 @@ only from a loopback client, only with an `Origin` in `CORS_ORIGINS` (or no `Ori
 header `X-Brecha-Token` equal to `BRECHA_LOCAL_TOKEN` when that variable is set. Otherwise 403
 (405 in snapshot mode, 409 if the agent is disabled).
 
-| Route | Notes |
-| --- | --- |
-| `GET /discoveries` | `{status, items}`; `status.state` is `idle`, `disabled`, `pending`, `running`, `completed`, `no_findings` or `failed`. |
-| `GET /discoveries/{id}` | Dossier: item, revisions with their gate checks, feedback, interventions, cited results, memory. |
-| `GET /discoveries/{id}/payload` | Exact requests sent to OpenAI for that revision. |
-| `POST /discoveries/runs` | Optional `{from, to, force}`; 202 `{run_id}` (`skipped: true` if that data version was analyzed). |
-| `GET /discoveries/runs/{run_id}` | Run state, message, stats, hypotheses with p and q values. |
-| `POST /discoveries/{id}/feedback` | `{verdict, reason, role, edited_proposal?, outcome?}` -> 204. |
+| Route                             | Notes                                                                                                                  |
+| --------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `GET /discoveries`                | `{status, items}`; `status.state` is `idle`, `disabled`, `pending`, `running`, `completed`, `no_findings` or `failed`. |
+| `GET /discoveries/{id}`           | Dossier: item, revisions with their gate checks, feedback, interventions, cited results, memory.                       |
+| `GET /discoveries/{id}/payload`   | Exact requests sent to OpenAI for that revision.                                                                       |
+| `POST /discoveries/runs`          | Optional `{from, to, force}`; 202 `{run_id}` (`skipped: true` if that data version was analyzed).                      |
+| `GET /discoveries/runs/{run_id}`  | Run state, message, stats, hypotheses with p and q values.                                                             |
+| `POST /discoveries/{id}/feedback` | `{verdict, reason, role, edited_proposal?, outcome?}` -> 204.                                                          |
 
 One-off run from the shell (same live environment as above): `.venv\Scripts\python -m brecha.discovery run`
 (`--from`, `--to`, `--force`).
@@ -163,19 +165,26 @@ $env:OPENAI_MODEL = "<model-id>"            # optional
 $env:DISCOVERY_AGENT_ENABLED = "true"
 ```
 
-| Variable | Default | Notes |
-| --- | --- | --- |
-| `OPENAI_API_KEY` | empty | Absent: deterministic planner and template text, `llm: "off"`. |
-| `OPENAI_MODEL` | `gpt-6.2-sol` | Verified in the OpenAI docs as the current price-performance model; any Responses-API model with function calling and structured outputs works. |
-| `DISCOVERY_AGENT_ENABLED` | `false` | Needs `SOURCE_MODE=live`. Manual runs and the scheduler both need it. |
-| `DISCOVERY_INTERVAL_MINUTES` | `60` | Scheduler period (runs on startup, then every interval; live + enabled only). |
-| `DISCOVERY_MAX_TOOL_CALLS` | `20` | Tool-call budget per run; after it the model must answer. |
-| `DISCOVERY_MAX_INSIGHTS` | `5` | Findings per run. |
-| `DISCOVERY_MAX_CONCURRENT_RUNS` | `1` | Worker tasks. |
-| `DISCOVERY_AUTO_PUBLISH` | `false` | Only has effect when `HUMAN_APPROVAL_REQUIRED=false`. |
-| `HUMAN_APPROVAL_REQUIRED` | `true` | New discoveries stay `proposed` until a human approves. |
-| `BRECHA_LOCAL_TOKEN` | empty | When set, POST routes require header `X-Brecha-Token`. |
-| `DISCOVERY_VAR_DIR` | `api/var` | Folder of `brecha-agent.db`. |
+| Variable                        | Default       | Notes                                                                                                                                           |
+| ------------------------------- | ------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `OPENAI_API_KEY`                | empty         | Absent: deterministic planner and template text, `llm: "off"`.                                                                                  |
+| `OPENAI_MODEL`                  | `gpt-6.2-sol` | Verified in the OpenAI docs as the current price-performance model; any Responses-API model with function calling and structured outputs works. |
+| `DISCOVERY_AGENT_ENABLED`       | `false`       | Needs `SOURCE_MODE=live`. Manual runs and the scheduler both need it.                                                                           |
+| `DISCOVERY_INTERVAL_MINUTES`    | `60`          | Scheduler period (runs on startup, then every interval; live + enabled only).                                                                   |
+| `DISCOVERY_MAX_TOOL_CALLS`      | `20`          | Tool-call budget per run; after it the model must answer.                                                                                       |
+| `DISCOVERY_MAX_INSIGHTS`        | `5`           | Findings per run.                                                                                                                               |
+| `DISCOVERY_MAX_CONCURRENT_RUNS` | `1`           | Worker tasks.                                                                                                                                   |
+| `DISCOVERY_AUTO_PUBLISH`        | `false`       | Only has effect when `HUMAN_APPROVAL_REQUIRED=false`.                                                                                           |
+| `HUMAN_APPROVAL_REQUIRED`       | `true`        | New discoveries stay `proposed` until a human approves.                                                                                         |
+| `BRECHA_LOCAL_TOKEN`            | empty         | When set, POST routes require header `X-Brecha-Token`.                                                                                          |
+| `DISCOVERY_VAR_DIR`             | `api/var`     | Folder of `brecha-agent.db`.                                                                                                                    |
+| `ASK_ENABLED`                   | `true`        | "Pregúntale al agente" Q&A; only active while the agent is. Needs `OPENAI_API_KEY`.                                                             |
+| `ASK_MAX_TOOL_CALLS`            | `6`           | Read-only tool calls per question.                                                                                                              |
+| `ASK_MAX_OUTPUT_TOKENS`         | `1500`        | Output tokens per model call of a question.                                                                                                     |
+| `ASK_TIMEOUT_S`                 | `60`          | Overall time limit per question.                                                                                                                |
+| `ASK_RATE_PER_MIN`              | `6`           | Questions per client per minute (429 + `Retry-After`).                                                                                          |
+| `ASK_RATE_PER_DAY`              | `60`          | Questions per client per 24 h.                                                                                                                  |
+| `ASK_MAX_TURNS`                 | `10`          | Questions per conversation thread.                                                                                                              |
 
 ## Tests and checks
 

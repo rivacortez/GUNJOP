@@ -29,14 +29,15 @@ from .service import DataService
 from .source import SourceDB
 
 API_PREFIX = "/api/v1"
-# The ONLY non-GET routes of the API (live mode): the discovery agent's runs and feedback.
-WRITE_ROUTES = re.compile(rf"{re.escape(API_PREFIX)}/discoveries/(runs|[A-Za-z0-9-]+/feedback)")
+# The ONLY non-GET routes of the API (live mode): agent runs, feedback and questions.
+WRITE_ROUTES = re.compile(rf"{re.escape(API_PREFIX)}/discoveries/(runs|ask|[A-Za-z0-9-]+/feedback)")
 
 
 def create_app(
     settings: Settings | None = None,
     service: DataService | None = None,
     agent_llm: AgentLLM | None = None,
+    ask_llm: AgentLLM | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     settings.validate_runtime()
@@ -84,6 +85,10 @@ def create_app(
     app.state.cases = load_cases(settings.cases_file)
     app.state.agent_store = agent_store
     app.state.runner = runner
+    # The model that answers questions. None = the same one the runs use (the normal case); only
+    # scripts that build the app themselves (the synthetic E2E) ever pass another.
+    app.state.ask_llm = ask_llm
+    app.state.ask_cache = {}  # analysis data reused between questions (see discovery/ask.py)
 
     @app.exception_handler(RequestValidationError)
     async def validation_handler(_: Request, exc: RequestValidationError) -> JSONResponse:

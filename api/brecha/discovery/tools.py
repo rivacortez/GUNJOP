@@ -1243,7 +1243,11 @@ TOOL_DEFS: dict[str, dict[str, Any]] = {
 }
 
 
-def tool_specs() -> list[dict[str, Any]]:
+def tool_specs(
+    names: tuple[str, ...] | None = None, defs: dict[str, dict[str, Any]] | None = None
+) -> list[dict[str, Any]]:
+    """Strict function specs. `names`/`defs` let another caller (the Q&A) expose a subset."""
+    table = defs if defs is not None else TOOL_DEFS
     return [
         {
             "type": "function",
@@ -1257,14 +1261,18 @@ def tool_specs() -> list[dict[str, Any]]:
             },
             "strict": True,
         }
-        for n, d in TOOL_DEFS.items()
+        for n, d in table.items()
+        if names is None or n in names
     ]
 
 
-def validate_args(name: str, args: Any) -> dict[str, Any]:
-    if name not in TOOL_DEFS:
+def validate_args(
+    name: str, args: Any, defs: dict[str, dict[str, Any]] | None = None
+) -> dict[str, Any]:
+    table = defs if defs is not None else TOOL_DEFS
+    if name not in table:
         raise ToolError("Herramienta no permitida")
-    props = TOOL_DEFS[name]["props"]
+    props = table[name]["props"]
     if not isinstance(args, dict) or set(args) != set(props):
         raise ToolError("Argumentos inválidos: faltan o sobran campos")
     for k, sch in props.items():

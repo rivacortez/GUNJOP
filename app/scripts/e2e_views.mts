@@ -325,6 +325,18 @@ async function flows(browser: Browser, vp: Vp) {
           [t, t - rnd() * 3, "CH1", `F${1 + (i % 3)}`, "P1", `C${1 + (i % 8)}`, "A", f(t0), f(new Date(+t0 + 30 * 60e3)), f(new Date(+t0 + 50 * 60e3))].join(","),
         );
       }
+    // Base-first page: «Verificar con los datos de la base» is the primary path (GET only), the CSV is the
+    // collapsed alternative. With a live API, run the base verification first.
+    let server = "no live API: CSV only";
+    const verify = page.getByRole("button", { name: "Verificar", exact: true });
+    if (await verify.isVisible()) {
+      await page.getByText("Antes:").waitFor({ timeout: 30_000 });
+      await verify.click();
+      await page.getByText(/Calculado en la base/).waitFor({ timeout: 120_000 });
+      await shot("verificador-base");
+      server = "base verification ok (GET /verify)";
+      await page.getByText("Carga un CSV de ciclos").click();
+    }
     await page.setInputFiles('input[aria-label="Archivo del periodo nuevo (.csv o .json)"]', {
       name: "sintetico.csv",
       mimeType: "text/csv",
@@ -342,8 +354,8 @@ async function flows(browser: Browser, vp: Vp) {
     if (ov > 0) throw new Error(`overflow ${ov}px`);
     await page.getByRole("button", { name: "Quitar periodo" }).click();
     await page.getByText("Periodo cargado").waitFor({ state: "detached" });
-    // The server-side «Verificar» button is deliberately NOT pressed: it would POST to the live API.
-    return "server «Verificar» skipped (POST)";
+    // /verify is a GET (read-only compute), so the route guard above lets it through.
+    return server;
   });
 
   await check(`flow comparador: disclosures @${vp.name}`, async () => {

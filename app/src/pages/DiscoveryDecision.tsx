@@ -2,8 +2,7 @@
    (Decidir → Ejecutar → Medir) but generic: the content comes from the agent's finding,
    not from the bundled cases. The agent proposes; the human edits and registers it.
    Nothing is marked as successful without verifier evidence ("sin verificar"). */
-import { Upload } from "lucide-react";
-import { useId, useRef, useState } from "react";
+import { useId, useState } from "react";
 import { Button } from "@/components/ui/button";
 import {
   Breadcrumb,
@@ -24,7 +23,6 @@ import {
   Severity,
   Tile,
 } from "../components/brecha";
-import { ComparisonView } from "../components/Comparison";
 import { Field, RoleSelect } from "../components/form";
 import { sendFeedback } from "../data/discoveriesFeed";
 import {
@@ -53,8 +51,8 @@ import { roleById, type RoleId } from "../domain/roles";
 import { fmtDate } from "../lib/format";
 import { fmtRange } from "../lib/range";
 import { hashParam, useRole } from "../lib/store";
-import { runAsync } from "../verify/client";
-import { CASE_METRIC, type Comparison } from "../verify/compare";
+import { MeasureBlock } from "../components/MeasureBlock";
+import { CASE_METRIC } from "../verify/compare";
 import { DecisionLog, LearnSection, PhaseHead, Stepper } from "./Decision";
 import { PHASES, firstOpenPhase, phaseLock, type PhaseId } from "../lib/phases";
 
@@ -486,32 +484,6 @@ function Measure({
   const mapped = d.known_case && caseById(d.known_case) ? d.known_case : null;
   const metric = mapped ? CASE_METRIC[mapped] : undefined;
   const [cutoff, setCutoff] = useState(loop?.intervention?.from ?? TODAY);
-  const [busy, setBusy] = useState(false);
-  const [vError, setVError] = useState("");
-  const [result, setResult] = useState<{ c: Comparison; name: string } | null>(
-    null,
-  );
-  const cutoffId = useId();
-  const fileRef = useRef<HTMLInputElement>(null);
-  const load = async (f: File | undefined) => {
-    if (!f || !metric) return;
-    setBusy(true);
-    setVError("");
-    try {
-      const c = await runAsync<Comparison>({
-        kind: "compare",
-        text: await f.text(),
-        name: f.name,
-        cutoff,
-        metric,
-      });
-      setResult({ c, name: f.name });
-    } catch (e) {
-      setVError(e instanceof Error ? e.message : String(e));
-    } finally {
-      setBusy(false);
-    }
-  };
   const verdictLabel = measurement?.comparison.verdictLabel;
   return (
     <>
@@ -583,91 +555,29 @@ function Measure({
         {metric ? (
           <div className="grid gap-3 border-t pt-4">
             <p className="small max-w-[68ch]">
-              Este hallazgo coincide con un indicador del verificador. Carga los
-              ciclos para compararlos antes y después.
+              Este hallazgo coincide con un indicador del verificador: compara
+              el antes y el después con los datos de la base.
             </p>
-            <div className="flex flex-wrap items-end gap-x-4 gap-y-3">
-              <Field label="Inicio de la intervención" htmlFor={cutoffId}>
-                <Input
-                  id={cutoffId}
-                  type="date"
-                  value={cutoff}
-                  onChange={(e) => setCutoff(e.target.value)}
-                />
-              </Field>
-              <Button
-                type="button"
-                variant="outline"
-                onClick={() => fileRef.current?.click()}
-              >
-                <Upload aria-hidden="true" />
-                Cargar ciclos
-              </Button>
-              <input
-                ref={fileRef}
-                type="file"
-                accept=".csv,text/csv"
-                className="sr-only"
-                aria-label="Archivo CSV de ciclos"
-                onChange={(e) => {
-                  void load(e.target.files?.[0]);
-                  e.target.value = "";
-                }}
-              />
-              <p className="small muted sm:pb-2">
-                Se procesa en este navegador, no se envía a ningún servidor.
-              </p>
-            </div>
-            {busy && (
-              <p role="status" className="small">
-                Comparando…
-              </p>
-            )}
-            {vError && (
-              <p role="alert" className="small font-medium text-destructive">
-                {vError}
-              </p>
-            )}
-            {result && (
-              <div className="grid gap-4">
-                <h3>Resultado con {result.name}</h3>
-                <ComparisonView c={result.c} />
-                <div>
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() =>
-                      setStage(
-                        d.id,
-                        "measurement",
-                        {
-                          comparison: result.c,
-                          source: result.name,
-                          date: TODAY,
-                        },
-                        {
-                          stage: "medicion",
-                          role: loop?.intervention?.owner ?? "gerente",
-                          what: `Medición: ${result.c.verdictLabel}`,
-                          why: `${result.name}, corte ${cutoff}`,
-                        },
-                      )
-                    }
-                  >
-                    Guardar resultado del verificador
-                  </Button>
-                </div>
-              </div>
-            )}
-            {measurement && !result && (
-              <div className="grid gap-4">
-                <h3>
-                  Resultado guardado ({measurement.source},{" "}
-                  {fmtDate(measurement.date)})
-                </h3>
-                <ComparisonView c={measurement.comparison} />
-              </div>
-            )}
+            <MeasureBlock
+              metric={metric}
+              cutoff={cutoff}
+              onCutoff={setCutoff}
+              saved={measurement}
+              saveLabel="Guardar resultado del verificador"
+              onSave={(c, source, why) =>
+                setStage(
+                  d.id,
+                  "measurement",
+                  { comparison: c, source, date: TODAY },
+                  {
+                    stage: "medicion",
+                    role: loop?.intervention?.owner ?? "gerente",
+                    what: `Medición: ${c.verdictLabel}`,
+                    why,
+                  },
+                )
+              }
+            />
           </div>
         ) : (
           <EmptyState title="Sin verificador para este hallazgo: el aprendizaje se registrará como «sin verificar»." />

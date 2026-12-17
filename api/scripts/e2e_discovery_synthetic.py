@@ -2,7 +2,9 @@
 
 Starts a throwaway embedded Postgres (pgserver) holding the synthetic dataset of the test suite,
 the API in live mode with the agent enabled and NO OpenAI key (template path, nothing leaves the
-machine), the app built against it, and drives the browser with Playwright. Then it inspects the
+machine) and, for the "Pregúntale al agente" Q&A only, a scripted fake model plugged in by
+scripts/e2e_app.py (which refuses to start outside this script's own temp directory), the app
+built against it, and drives the browser with Playwright. Then it inspects the
 temporary SQLite agent memory and checks that the plain snapshot build still shows the one-line
 empty state. It never touches the real database, an .env file or any OpenAI endpoint, and it
 stops everything it started.
@@ -101,6 +103,30 @@ def sqlite_checks(db: Path) -> list[tuple[bool, str]]:
         out.append((any(r[1] >= 2 for r in revs), f"a discovery reached revision 2: {revs}"))
         calls = con.execute("select count(*) from llm_calls").fetchone()[0]
         out.append((calls == 0, f"no model calls recorded (template path): {calls}"))
+        asks = dict(
+            con.execute("select status, count(*) from ask_messages group by status").fetchall()
+        )
+        out.append(
+            (
+                asks.get("answered", 0) >= 2 and asks.get("refused", 0) >= 1,
+                f"questions stored (answered, refused): {asks}",
+            )
+        )
+        sent = con.execute("select count(*) from ask_llm_calls").fetchone()[0]
+        out.append((sent >= 2, f"what was sent to the model for answers is stored: {sent}"))
+        leaked = con.execute(
+            "select count(*) from ask_llm_calls where request like '%OPERADOR_SINTETICO%'"
+        ).fetchone()[0]
+        out.append((leaked == 0, "no synthetic operator name in any request sent to the model"))
+        tools = {
+            r[0] for r in con.execute("select distinct tool from results where run_id like 'ask:%'")
+        }
+        out.append(
+            (
+                tools <= {"get_discovery_dossier", "describe_source"} and bool(tools),
+                f"read-only tools used by the Q&A: {sorted(tools)}",
+            )
+        )
     finally:
         con.close()
     return out
@@ -150,13 +176,13 @@ def main() -> int:
         var_dir = work / "var"
         origins = ",".join(f"http://127.0.0.1:{p}" for p in (app_port, snap_port))
 
-        print(f"• API (live, agent on, no OpenAI key) on {api_url}")
+        print(f"• API (live, agent on, no OpenAI key, fake Q&A model) on {api_url}")
         api = subprocess.Popen(  # noqa: S603
             [
                 sys.executable,
                 "-m",
                 "uvicorn",
-                "brecha.main:app_factory",
+                "scripts.e2e_app:app_factory",
                 "--factory",
                 "--host",
                 "127.0.0.1",
@@ -172,6 +198,7 @@ def main() -> int:
                 DISCOVERY_AGENT_ENABLED="true",
                 DISCOVERY_VAR_DIR=str(var_dir),
                 CORS_ORIGINS=origins,
+                BRECHA_E2E_SYNTHETIC=str(work),
             ),
         )
         procs.append(api)
