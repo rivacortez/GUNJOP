@@ -674,7 +674,28 @@ function Dossier({
       )}
 
       {e.table && (
-        <div className="table-wrap">
+        <ul
+          aria-label="Tabla de evidencia"
+          className="m-0 grid list-none divide-y rounded-lg border bg-card p-0 sm:hidden"
+        >
+          {e.table.rows.map((r, ri) => (
+            <li key={ri} className="grid gap-1 px-4 py-3 text-sm">
+              <span className="font-medium break-words">{r[0]}</span>
+              <dl className="m-0 grid gap-x-4 gap-y-0.5 [grid-template-columns:minmax(0,1fr)_auto]">
+                {r.slice(1).map((cell, ci) => (
+                  <div key={ci} className="contents">
+                    <dt className="text-muted-foreground">{e.table?.columns[ci + 1]}</dt>
+                    <dd className="m-0 text-right tabular-nums">{cell}</dd>
+                  </div>
+                ))}
+              </dl>
+            </li>
+          ))}
+        </ul>
+      )}
+
+      {e.table && (
+        <div className="table-wrap hidden sm:block">
           <Table>
             <TableHeader>
               <TableRow>

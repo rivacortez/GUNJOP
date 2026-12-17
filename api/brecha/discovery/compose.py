@@ -27,8 +27,21 @@ def discovery_id(kind: str, metric: str, segment_key: str) -> str:
     return "disc-" + h.hexdigest()[:10]
 
 
+INTEGER_UNITS = ("t/mes", "viajes")  # counts and tonnes are shown without decimals
+
+
 def fmt(v: float | None, nd: int = 1) -> str:
-    return "—" if v is None else f"{v:,.{nd}f}"
+    """es-PE number: comma for thousands, point for decimals, typographic minus.
+
+    Mirrors Intl.NumberFormat("es-PE") used by app/src/lib/format.ts. The number guard
+    reads this shape (and the dot-thousands variant) back as the same value.
+    """
+    if v is None:
+        return "—"
+    s = f"{v:,.{nd}f}"
+    if s.startswith("-"):
+        s = s[1:] if float(s.replace(",", "")) == 0 else "\u2212" + s[1:]
+    return s
 
 
 def certainty_of(o: dict[str, Any]) -> str:
@@ -67,7 +80,7 @@ def template_texts(o: dict[str, Any]) -> dict[str, Any]:
         f" (IC 95 % de {fmt(o['ci_low'])} a {fmt(o['ci_high'])})" if o["ci_low"] is not None else ""
     )
     imp = o["impact"]
-    impact = f"{fmt(imp['value'], 0 if imp['unit'] == 't/mes' else 1)} {imp['unit']}"
+    impact = f"{fmt(imp['value'], 0 if imp['unit'] in INTEGER_UNITS else 1)} {imp['unit']}"
     fleet = o["dimension"] == "flota"
     where = "en toda la flota" if fleet else f"en {seg}"
     alts: list[str] = [

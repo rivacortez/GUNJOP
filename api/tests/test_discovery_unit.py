@@ -7,6 +7,7 @@ import pytest
 
 from brecha.analytics import verifier
 from brecha.discovery import stats
+from brecha.discovery.compose import fmt, template_texts
 from brecha.discovery.data import build_data
 from brecha.discovery.guard import (
     clean_str,
@@ -49,6 +50,53 @@ def test_number_guard_accepts_matching_numbers(text: str) -> None:
 def test_number_guard_rejects_invented_numbers(text: str) -> None:
     evidence = {"v": 10.68, "t": 195804.0}
     assert invented_numbers([text], numbers_in(evidence)) != []
+
+
+def test_fmt_uses_es_pe_separators_and_typographic_minus() -> None:
+    assert fmt(1173.8) == "1,173.8"
+    assert fmt(195804.0, 0) == "195,804"
+    assert fmt(-1.25, 1) == "\u22121.2"
+    assert fmt(-0.01, 1) == "0.0"
+    assert fmt(None) == "\u2014"
+
+
+def _cycle_result(impact_value: float, unit: str) -> dict[str, Any]:
+    return {
+        "segment": "14:00",
+        "metric": "cycle_min",
+        "kind": "pattern",
+        "effect": 3.2,
+        "value": 41.7,
+        "reference": 38.5,
+        "ci_low": 2.1,
+        "ci_high": 4.3,
+        "impact": {"value": impact_value, "unit": unit, "label": "Impacto"},
+        "dimension": "hora",
+        "alternatives": [],
+        "support_level": "observable",
+        "n": 12345,
+        "period": {"from": "2026-08-15", "to": "2026-08-30"},
+        "issue": None,
+    }
+
+
+def test_template_trip_counts_are_integers_in_es_pe_format() -> None:
+    o = _cycle_result(1173.8, "viajes")
+    texts = template_texts(o)
+    assert "1,174 viajes" in texts["summary"]
+    assert "1,173.8" not in texts["summary"]
+    assert "n = 12,345" in texts["draft_justification"]
+
+
+def test_template_numbers_are_verified_by_the_guard() -> None:
+    o = _cycle_result(1173.8, "viajes")
+    texts = template_texts(o)
+    allowed = numbers_in(o) | {95.0}  # the fixed confidence level in the text
+    emitted = [texts["hypothesis"], texts["summary"], texts["draft_justification"]]
+    assert invented_numbers(emitted, allowed) == []
+    # The model may write the same figures with dot thousands and decimal comma.
+    assert invented_numbers(["Son 1.174 viajes y 41,7 min."], allowed) == []
+    assert invented_numbers(["Son 1,174 viajes y 41.7 min."], allowed) == []
 
 
 def test_claims_guard_blocks_saying_which_measurement_is_right() -> None:

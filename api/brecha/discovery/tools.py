@@ -287,7 +287,7 @@ class Tools:
             "Segmento",
             "Ciclos",
             "Mediana del ciclo (min)",
-            "Mediana del retorno vacío (min)",
+            "Mediana del regreso sin carga (min)",
         ]
         return {
             "status": "ok",
@@ -753,7 +753,12 @@ class Tools:
             if m is not None:
                 rt = stats.median([x for r in rs if (x := return_min(r)) is not None])
                 rows_t.append([clean_str(lab), len(rs), r1(m, 1), r1(rt, 1)])
-        cols = ["Segmento", "Ciclos", "Mediana del ciclo (min)", "Mediana del retorno vacío (min)"]
+        cols = [
+            "Segmento",
+            "Ciclos",
+            "Mediana del ciclo (min)",
+            "Mediana del regreso sin carga (min)",
+        ]
         return {
             **base,
             "status": "ok",
@@ -784,13 +789,13 @@ class Tools:
                     "label": "Mediana del ciclo en el segmento",
                     "value": r1(value, 1),
                     "unit": "min",
-                    "note": f"retorno vacío {r1(ret_s, 1)} min",
+                    "note": f"regreso sin carga {r1(ret_s, 1)} min",
                 },
                 {
                     "label": "Mediana del ciclo en el resto",
                     "value": r1(ref, 1),
                     "unit": "min",
-                    "note": f"retorno vacío {r1(ret_r, 1)} min",
+                    "note": f"regreso sin carga {r1(ret_r, 1)} min",
                 },
                 {"label": "Diferencia", "value": r1(effect, 1), "unit": "min", "note": ""},
             ],

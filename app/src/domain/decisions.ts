@@ -87,16 +87,16 @@ export const DECISIONS: Decision[] = [
     recommendation:
       "Autorizar un piloto controlado, sujeto a validación de seguridad",
     recommendationDetail:
-      "Probar en una guardia un relevo que no consuma el retorno vacío (por ejemplo, relevo en punto fijo cercano a la pala), con revisión previa de seguridad.",
+      "Probar en una guardia un relevo que no consuma el regreso sin carga (por ejemplo, relevo en punto fijo cercano a la pala), con revisión previa de seguridad.",
     answers: {
-      saber: `Los datos muestran una demora asociada al horario de relevo; desconocemos si la operación ya la conoce. Los ciclos que empiezan a las 06 h y 18 h tienen un retorno vacío de ${fmt1(baseline.overall.relevo_return_min)} min, frente a ${fmt1(baseline.overall.normal_return_min)} min el resto del día.`,
+      saber: `Los datos muestran una demora asociada al horario de relevo; desconocemos si la operación ya la conoce. Los ciclos que empiezan a las 06 h y 18 h tienen un regreso sin carga de ${fmt1(baseline.overall.relevo_return_min)} min, frente a ${fmt1(baseline.overall.normal_return_min)} min el resto del día.`,
       importa: `Ese tiempo no aparece como demora: queda dentro del ciclo. Oportunidad teórica estimada de hasta ${kt(shift.lost_real_t_month)} mensuales.`,
       comoSabemos:
-        "Todos los días, a las mismas dos horas, solo se alarga el retorno vacío; carguío, acarreo y descarga no cambian.",
+        "Todos los días, a las mismas dos horas, solo se alarga el regreso sin carga; carguío, acarreo y descarga no cambian.",
       hacer:
         "Aprobar un piloto acotado, con validación de seguridad, y medirlo contra el mismo horario y las mismas rutas.",
       beneficio: `Recuperar parte de ${fmt0(shift.lost_cycles_month)} viajes y ${fmt0(shift.extra_truck_hours_month)} horas-volquete por mes. Es un techo, no una promesa.`,
-      funciono: `El retorno vacío en el relevo baja a ${target("relevo_return_min")} min, el objetivo de la propuesta con una reducción de ${RELEVO_DEFAULT_PCT} % del exceso (misma franja horaria y mismas rutas).`,
+      funciono: `El regreso sin carga en el relevo baja a ${target("relevo_return_min")} min, el objetivo de la propuesta con una reducción de ${RELEVO_DEFAULT_PCT} % de la demora (misma franja horaria y mismas rutas).`,
     },
     kpi: "relevo_return_min",
   },
@@ -192,7 +192,7 @@ const relevoNumbers: RoleNumber[] = [
   { label: "Retorno habitual", value: pOther?.median_return_empty ?? 0, display: `${fmt1(pOther?.median_return_empty)} min`, src: ["shift"] },
   { label: "Retorno durante el relevo", value: RELEVO.returnMin, display: `${fmt1(RELEVO.returnMin)} min`, src: ["baseline", "shift"] },
 ];
-const relevoNote = `Mediana del retorno vacío; el relevo incluye los ciclos que empiezan a las 06 h y a las 18 h. 06 h: ${fmt1(RELEVO.h06Min)} min · 18 h: ${fmt1(RELEVO.h18Min)} min.`;
+const relevoNote = `Mediana del regreso sin carga; el relevo incluye los ciclos que empiezan a las 06 h y a las 18 h. 06 h: ${fmt1(RELEVO.h06Min)} min · 18 h: ${fmt1(RELEVO.h18Min)} min.`;
 const oppText = `Oportunidad teórica de recuperar hasta ${fmt0(shift.lost_cycles_month)} viajes mensuales, aproximadamente ${fmt0(Math.round((shift.lost_real_t_month ?? 0) / 1000) * 1000)} t transportadas.`;
 
 export const ROLE_HOME: Record<RoleId, RoleHome> = {
@@ -282,7 +282,7 @@ export const ROLE_HOME: Record<RoleId, RoleHome> = {
     src: ["quality"],
   },
   operador: {
-    title: "Tu retorno vacío se alarga cuando coincide con el relevo.",
+    title: "Tu regreso sin carga se alarga cuando coincide con el relevo.",
     numbers: relevoNumbers,
     bars: true,
     numbersNote: relevoNote,

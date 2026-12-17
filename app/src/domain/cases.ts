@@ -194,7 +194,7 @@ export const CASES: Case[] = [
         certainty: "media",
         tier: "Afirmación 2 · evidencia indirecta",
         source: "analysis/02_fuel_time_speed.py → app/src/data/app-data.json (fuel_vs_payload)",
-        text: `La balanza parece representar mejor las variaciones de carga. En la misma ruta y con el mismo volquete, el combustible del tramo cargado sube con la lectura de la balanza (${fmt2s(fuel["fe_slope_fuel_per_t"])} unidades por tonelada; intervalo de 95 % entre ${fmt2s((fuel["fe_slope_fuel_per_t"] ?? 0) - (fuel["fe_slope_ci95"] ?? 0))} y ${fmt2s((fuel["fe_slope_fuel_per_t"] ?? 0) + (fuel["fe_slope_ci95"] ?? 0))}, con errores agrupados por volquete × guardia × fecha). El intervalo excluye el cero por poco: apoya, pero no prueba. En el retorno vacío (prueba de control) el efecto es nulo.`,
+        text: `La balanza parece representar mejor las variaciones de carga. En la misma ruta y con el mismo volquete, el combustible del tramo cargado sube con la lectura de la balanza (${fmt2s(fuel["fe_slope_fuel_per_t"])} unidades por tonelada; intervalo de 95 % entre ${fmt2s((fuel["fe_slope_fuel_per_t"] ?? 0) - (fuel["fe_slope_ci95"] ?? 0))} y ${fmt2s((fuel["fe_slope_fuel_per_t"] ?? 0) + (fuel["fe_slope_ci95"] ?? 0))}, con errores agrupados por volquete × guardia × fecha). El intervalo excluye el cero por poco: apoya, pero no prueba. En el regreso sin carga (prueba de control) el efecto es nulo.`,
       },
       {
         certainty: "media",
@@ -308,7 +308,7 @@ export const CASES: Case[] = [
         value: `${fmt2s(fuel["fe_slope_fuel_per_t"])} ± ${fmt2s(fuel["fe_slope_ci95"])} unidades/t (IC 95 % agrupado por volquete × guardia × fecha, ${fmt0(fuel["fe_clusters"])} grupos, n = ${fmt0(fuel["fe_n"])}; antes, suponiendo viajes independientes: ± ${fmt2s(fuel["fe_slope_ci95_naive"])})`,
       },
       {
-        label: "Prueba de control: retorno vacío",
+        label: "Prueba de control: regreso sin carga",
         value: `${fmt2s(fuel["placebo_slope"])} ± ${fmt2s(fuel["placebo_ci95"])} unidades/t (≈ 0)`,
       },
       { label: "Ciclos con ambos pesos", value: fmt0(total.n) },
@@ -333,11 +333,11 @@ export const CASES: Case[] = [
       value: `hasta ${kt(shift["lost_real_t_month"])}`,
       label: "oportunidad teórica estimada por mes (techo, no promesa)",
     },
-    what: `Los ciclos que empiezan a las 06 h y a las 18 h duran ≈${fmt0(hour(6)?.median_min)} min en vez de ≈${fmt0(shift["median_cycle_other_min"])}: todo el exceso está en el retorno vacío, cuando se hace el relevo.`,
+    what: `Los ciclos que empiezan a las 06 h y a las 18 h duran ≈${fmt0(hour(6)?.median_min)} min en vez de ≈${fmt0(shift["median_cycle_other_min"])}: todo el exceso está en el regreso sin carga, cuando se hace el relevo.`,
     cost: `Oportunidad teórica estimada de hasta ${kt(shift["lost_real_t_month"])} mensuales (${fmt0(shift["lost_cycles_month"])} viajes en el periodo de ${31} días). El tiempo queda registrado como un "retorno vacío" largo y no como demora.`,
     whatHappens: [
       `La guardia cambia a las 07:00 y a las 19:00. Los ciclos que empiezan una hora antes duran el doble: mediana ${fmt1(hour(6)?.median_min)} min (06 h) y ${fmt1(hour(18)?.median_min)} min (18 h), frente a ≈${fmt0(shift["median_cycle_other_min"])} min el resto del día.`,
-      `El exceso está en una sola fase: el retorno vacío pasa de ${fmt1(RELEVO.normalMin)} min a ${fmt1(RELEVO.returnMin)} min en los ciclos del relevo (06 h: ${fmt1(RELEVO.h06Min)} min · 18 h: ${fmt1(RELEVO.h18Min)} min). El carguío, el acarreo cargado y la descarga no cambian. Ahí ocurre el relevo del operador.`,
+      `El exceso está en una sola fase: el regreso sin carga pasa de ${fmt1(RELEVO.normalMin)} min a ${fmt1(RELEVO.returnMin)} min en los ciclos del relevo (06 h: ${fmt1(RELEVO.h06Min)} min · 18 h: ${fmt1(RELEVO.h18Min)} min). El carguío, el acarreo cargado y la descarga no cambian. Ahí ocurre el relevo del operador.`,
       'Como el tiempo queda dentro del ciclo, un reporte de demoras basado en paradas no lo mostraría: aparece como un ciclo "lento". Los datos muestran una demora asociada al horario de relevo; desconocemos si la operación ya la conoce.',
     ],
     impact: [
@@ -357,7 +357,7 @@ export const CASES: Case[] = [
         note: "tiempo extra de los ciclos del relevo",
       },
       {
-        label: "Retorno vacío en el relevo",
+        label: "Regreso sin carga en el relevo",
         value: `${fmt1(RELEVO.returnMin)} min`,
         note: `vs ${fmt1(RELEVO.normalMin)} min en el resto del día · 06 h: ${fmt1(RELEVO.h06Min)} · 18 h: ${fmt1(RELEVO.h18Min)}`,
       },
@@ -371,7 +371,7 @@ export const CASES: Case[] = [
       {
         certainty: "alta",
         source: "analysis/03_shift_change_quality_ranking.py",
-        text: "Todo el exceso está en el retorno vacío. Carguío, acarreo cargado y descarga duran lo mismo que en cualquier otra hora.",
+        text: "Todo el exceso está en el regreso sin carga. Carguío, acarreo cargado y descarga duran lo mismo que en cualquier otra hora.",
       },
       {
         certainty: "media",
@@ -393,7 +393,7 @@ export const CASES: Case[] = [
       {
         id: "relevo-1",
         title:
-          "Observar 3 a 5 relevos en campo y anotar qué pasa en el retorno vacío, minuto a minuto",
+          "Observar 3 a 5 relevos en campo y anotar qué pasa en el regreso sin carga, minuto a minuto",
         owner: "jefe_guardia",
         ownerLabel: "Jefe de guardia",
         kpi: "relevo_return_min",
@@ -436,7 +436,7 @@ export const CASES: Case[] = [
       {
         file: "analysis/verify.py",
         produces:
-          "retorno vacío del relevo y viajes perdidos para cualquier periodo",
+          "regreso sin carga del relevo y viajes perdidos para cualquier periodo",
       },
     ],
     technical: [

@@ -24,7 +24,7 @@ const Reports = lazy(() => import("./pages/Reports"));
 const Simulator = lazy(() => import("./pages/Simulator"));
 const Verifier = lazy(() => import("./pages/Verifier"));
 import { caseById } from "./domain/cases";
-import { TAGLINE, TITLES } from "./lib/nav";
+import { TAGLINE, TITLES, navKeyFor } from "./lib/nav";
 import { useRoute } from "./lib/store";
 
 function Page({ route }: { route: string[] }) {
@@ -70,8 +70,7 @@ function Page({ route }: { route: string[] }) {
 export default function App() {
   const route = useRoute();
   const [menuOpen, setMenuOpen] = useState(false);
-  const current =
-    route[0] === "decision" || route[0] === "caso" ? "" : (route[0] ?? "");
+  const current = navKeyFor(route);
 
   // On navigation: update the title and move focus to the content (not on first load).
   const first = useRef(true);

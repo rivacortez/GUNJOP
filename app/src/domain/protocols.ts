@@ -39,14 +39,14 @@ const ca13 = data.telemetry_quality.find((t) => t.camion === "CA-13");
 
 export const PROTOCOLS: Record<CaseId, Protocol> = {
   relevo: {
-    title: "Piloto de relevo sin consumir el retorno vacío",
+    title: "Piloto de relevo sin consumir el regreso sin carga",
     owner: "jefe_guardia",
     ownerLabel: "Jefe de guardia, con visto bueno de Seguridad",
     objective:
-      "Reducir el exceso de tiempo del retorno vacío en los ciclos que empiezan a las 06 h y 18 h.",
+      "Reducir la demora del regreso sin carga en los ciclos que empiezan a las 06 h y 18 h.",
     steps: [
       "Revisar con Seguridad el procedimiento actual de relevo y sus pasos obligatorios.",
-      "Definir un punto y una secuencia de relevo que no alarguen el retorno vacío.",
+      "Definir un punto y una secuencia de relevo que no alarguen el regreso sin carga.",
       "Aplicarlo en una sola guardia durante el periodo de evaluación; la otra guardia sigue igual.",
       "Cargar los ciclos del periodo en Brecha y comparar con la línea base en las mismas condiciones.",
     ],
@@ -144,7 +144,7 @@ export function protocolText(caseId: CaseId, pct?: number): string {
     const t = relevoTarget(pct);
     lines.push(
       "",
-      `Objetivo de reducción del exceso de tiempo: ${fmt0(pct * 100)} %`,
+      `Objetivo de reducción de la demora: ${fmt0(pct * 100)} %`,
       `Retorno durante el relevo: ${fmt1(RELEVO_REF_MIN)} min (${RELEVO_DEFINITION}) (06 h: ${fmt1(RELEVO.h06Min)} · 18 h: ${fmt1(RELEVO.h18Min)}) · retorno habitual: ${fmt1(RELEVO_NORMAL_MIN)} min`,
       `Retorno objetivo: ${fmt2(t.targetMin)} min`,
       `Oportunidad teórica: ${fmt0(t.trips)} viajes y ${kt(t.tonnes)} por mes`,

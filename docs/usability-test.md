@@ -88,6 +88,9 @@ is a plain sentence («Existe un deterioro que requiere investigación.»), the
 comparability checks are written as sentences with their limits, and the statistics
 (CI, bootstrap, clusters, tolerances) sit under «Detalle técnico».
 
+Note: the flow has since been reduced to three phases (Decidir → Ejecutar → Medir). The
+"Medición" stage named above is the former stage, kept here as the historical record.
+
 ### 6.2 Failures found and fixed
 
 | # | Item | Failure | Fix |

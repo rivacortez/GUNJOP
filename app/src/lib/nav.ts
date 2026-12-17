@@ -69,5 +69,15 @@ export const TITLES: Record<string, string> = {
   ),
 };
 
+/** Sidebar item to highlight for a route, by shape only: decision pages belong to
+    "Descubrimientos" when born from a discovery (disc-*), otherwise to "Acciones". */
+export function navKeyFor(route: string[]): string {
+  const [head = "", arg = ""] = route;
+  if (head === "decision" || head === "caso") {
+    return arg.startsWith("disc-") ? "descubrimientos" : "acciones";
+  }
+  return head;
+}
+
 export const TAGLINE = "Lo que tu operación no ve, también le cuesta.";
 

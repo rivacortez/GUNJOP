@@ -20,7 +20,7 @@ ALLOWED_COLUMNS = frozenset(
         "Medido (t)",
         "Brecha (%)",
         "Mediana del ciclo (min)",
-        "Mediana del retorno vacío (min)",
+        "Mediana del regreso sin carga (min)",
         "Viajes sobre el umbral",
         "% sobre el umbral",
         "Casos",

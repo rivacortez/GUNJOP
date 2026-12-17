@@ -36,7 +36,7 @@ const DISCARDED: {
   {
     h: "La pérdida del relevo está entre ciclos",
     verdict: "Descartada",
-    why: "Los ciclos van uno tras otro (hueco mediano 0). La pérdida está dentro del ciclo, en el retorno vacío.",
+    why: "Los ciclos van uno tras otro (hueco mediano 0). La pérdida está dentro del ciclo, en el regreso sin carga (retorno vacío).",
   },
   {
     h: "Se pierde mucho tiempo en cola en chancadora",
@@ -155,7 +155,7 @@ export default function Method() {
             <p className="m-0">
               Se probó si la balanza mide algo físico: el combustible del tramo
               cargado sube con el peso medido (efectos fijos por volquete y
-              ruta); en el retorno vacío, donde el peso no debería importar, no
+              ruta); en el regreso sin carga, donde el peso no debería importar, no
               sube (prueba placebo).
             </p>
             <dl className="qa">
@@ -168,7 +168,7 @@ export default function Method() {
               </dd>
               <dt>Placebo</dt>
               <dd>
-                El mismo modelo con el combustible del retorno vacío: 0.009
+                El mismo modelo con el combustible del regreso sin carga: 0.009
                 ±0.063, es decir, ≈ 0. Si el combustible subiera también ahí, la
                 causa sería otra.
               </dd>
@@ -199,7 +199,7 @@ export default function Method() {
           >
             <p className="m-0">
               Se midió el cambio de guardia dentro de cada ciclo (carga,
-              acarreo, descarga, retorno) y no solo entre ciclos.
+              acarreo, descarga, regreso) y no solo entre ciclos.
             </p>
           </Step>
           <Step

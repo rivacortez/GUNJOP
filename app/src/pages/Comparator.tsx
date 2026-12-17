@@ -103,8 +103,8 @@ export default function Comparator() {
     },
     {
       cree: "El cambio de guardia no afecta el tiempo de ciclo.",
-      cifra: `${fmt1(RELEVO.returnMin)} min de retorno vacío en el relevo, contra ${fmt1(RELEVO.normalMin)} min.`,
-      muestra: `Los datos muestran una demora asociada al horario de relevo; desconocemos si la operación ya la conoce. El retorno vacío de los ciclos del relevo (06 h y 18 h) dura ${fmt1(RELEVO.returnMin)} min, contra ${fmt1(RELEVO.normalMin)} min el resto del día (06 h: ${fmt1(RELEVO.h06Min)} · 18 h: ${fmt1(RELEVO.h18Min)}).`,
+      cifra: `${fmt1(RELEVO.returnMin)} min de regreso sin carga en el relevo, contra ${fmt1(RELEVO.normalMin)} min.`,
+      muestra: `Los datos muestran una demora asociada al horario de relevo; desconocemos si la operación ya la conoce. El regreso sin carga de los ciclos del relevo (06 h y 18 h) dura ${fmt1(RELEVO.returnMin)} min, contra ${fmt1(RELEVO.normalMin)} min el resto del día (06 h: ${fmt1(RELEVO.h06Min)} · 18 h: ${fmt1(RELEVO.h18Min)}).`,
       tone: "serious",
       src: ["shift"],
     },
@@ -118,7 +118,7 @@ export default function Comparator() {
     {
       cree: "La balanza del volquete no responde a la carga.",
       cifra: `≈${pct1(extraFuelPct.mid)} más combustible cargado.`,
-      muestra: `El combustible del tramo cargado sube con la lectura de la balanza y no en el retorno vacío: la balanza responde a la carga (evidencia indirecta; su calibración absoluta sigue pendiente). La diferencia equivale a ≈${pct1(extraFuelPct.mid)} sobre el consumo medio del tramo cargado (rango ${fmt1(extraFuelPct.low)}–${fmt1(extraFuelPct.high)} %).`,
+      muestra: `El combustible del tramo cargado sube con la lectura de la balanza y no en el regreso sin carga: la balanza responde a la carga (evidencia indirecta; su calibración absoluta sigue pendiente). La diferencia equivale a ≈${pct1(extraFuelPct.mid)} sobre el consumo medio del tramo cargado (rango ${fmt1(extraFuelPct.low)}–${fmt1(extraFuelPct.high)} %).`,
       tone: "warning",
       src: ["fuel"],
     },
@@ -254,7 +254,7 @@ export default function Comparator() {
               </h3>
               <p className="sub m-0">
                 Por cada tonelada más que marca la balanza, el volquete cargado
-                gasta más combustible; en el retorno vacío no ocurre.
+                gasta más combustible; en el regreso sin carga no ocurre.
               </p>
               <dl className="m-0 grid gap-x-6 gap-y-2 sm:grid-cols-2">
                 <div>
@@ -266,7 +266,7 @@ export default function Comparator() {
                 </div>
                 <div>
                   <dt className="text-muted-foreground">
-                    Retorno vacío (control)
+                    Regreso sin carga (control)
                   </dt>
                   <dd className="m-0 tabular-nums">
                     {fmt2s(fuel.placebo_slope)} ± {fmt2s(fuel.placebo_ci95)}{" "}
