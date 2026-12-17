@@ -85,6 +85,10 @@ class Bundle:
     generated_at: str
     query_ms: int
     verify_cache: dict[tuple[str, str, str, str, str], dict[str, Any]] = field(default_factory=dict)
+    # Live inputs kept for the discovery agent (aggregated downstream; never serialised).
+    raw_cycles: list[Row] | None = None
+    raw_quality: list[Row] | None = None
+    raw_features: dict[Any, Row] | None = None
 
 
 def _read_json(path: Path) -> Any:
@@ -139,7 +143,17 @@ class DataService:
             rows, tel, f"Datos en vivo · {first} – {last}", source="db"
         )
         log.info("computed live payloads in %d ms", round((time.perf_counter() - t0) * 1000))
-        return Bundle(sanitize(app), sanitize(kpis), None, rows, _now(), src.query_ms)
+        return Bundle(
+            sanitize(app),
+            sanitize(kpis),
+            None,
+            rows,
+            _now(),
+            src.query_ms,
+            raw_cycles=src.cycles,
+            raw_quality=src.quality,
+            raw_features=src.features,
+        )
 
     def _fresh(self, refresh: bool) -> tuple[Bundle, bool]:
         """Return the cached bundle, recomputing when expired or refreshed. Single flight."""
@@ -269,6 +283,13 @@ class DataService:
                 }
             )
         return out
+
+    def discovery_inputs(self) -> tuple[list[Row], list[Row], dict[Any, Row]]:
+        """Cycles, per-truck telemetry quality and cycle features (live only, cached)."""
+        b, _ = self._fresh(False)
+        if b.raw_cycles is None or b.raw_quality is None:
+            raise SnapshotUnavailableError("the discovery agent needs the live source")
+        return b.raw_cycles, b.raw_quality, b.raw_features or {}
 
     # ---- health ---------------------------------------------------------------
     def source_reachable(self) -> bool | None:

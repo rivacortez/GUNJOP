@@ -1,0 +1,332 @@
+{
+  "_comment": "EXAMPLE DATA FOR TESTS ONLY. Invented values that follow the discoveries API contract. Never import this file from app code and never show it as real.",
+  "status": {
+    "state": "completed",
+    "last_run": "2026-12-17T09:00:00Z",
+    "next_run": null,
+    "model": "example-model",
+    "llm": "on",
+    "candidates_scanned": 37,
+    "message": null,
+    "run_id": "run-example-1",
+    "agent_enabled": true
+  },
+  "items": [
+    {
+      "id": "disc-sample-0001",
+      "kind": "cycle_time",
+      "question": "¿Por qué el regreso sin carga se alarga en los cambios de guardia?",
+      "summary": "EXAMPLE: el regreso vacío dura más en el relevo.",
+      "why_it_matters": "EXAMPLE: cada minuto perdido son viajes que no se hacen.",
+      "recommended_decision": "EXAMPLE: probar un relevo escalonado en una guardia.",
+      "draft_justification": "EXAMPLE: el patrón se repite en las dos guardias.",
+      "impact": {
+        "label": "Toneladas por mes",
+        "value": 12.4,
+        "unit": "kt/mes",
+        "ci_low": 8.1,
+        "ci_high": 16.0
+      },
+      "figures": [
+        {
+          "label": "Demora en el relevo",
+          "value": 17.3,
+          "unit": "min",
+          "note": "EXAMPLE"
+        },
+        {
+          "label": "Viajes afectados",
+          "value": 800,
+          "unit": "viajes",
+          "note": null
+        }
+      ],
+      "evidence": {
+        "method": "Cluster bootstrap by truck-day, 2000 resamples (EXAMPLE)",
+        "n": 1240,
+        "clusters": 186,
+        "seed": 20261217,
+        "period": {
+          "from": "2026-08-15",
+          "to": "2026-09-14"
+        },
+        "table": {
+          "columns": [
+            "Segmento",
+            "Viajes",
+            "Diferencia (min)"
+          ],
+          "rows": [
+            [
+              "06 h",
+              "412",
+              "12.4"
+            ],
+            [
+              "18 h",
+              "388",
+              "11.9"
+            ],
+            [
+              "Resto",
+              "440",
+              "0.6"
+            ]
+          ]
+        }
+      },
+      "certainty": "alta",
+      "priority": "alta",
+      "text_source": "llm",
+      "verified_numbers": true,
+      "known_case": "relevo",
+      "hypothesis": "EXAMPLE hypothesis: the difference is concentrated in one segment.",
+      "alternatives": [
+        "EXAMPLE alternative A: mix of materials",
+        "EXAMPLE alternative B: fewer active trucks"
+      ],
+      "limitations": ["EXAMPLE limitation: one month of history."],
+      "support_level": "observable",
+      "owner_suggested": "Jefe de guardia",
+      "verification_method": "Comparar antes y después con el verificador (EXAMPLE).",
+      "novelty": "nuevo",
+      "result_ids": [
+        "res-sample-01a",
+        "res-sample-01b"
+      ],
+      "origin": "agent",
+      "state": "proposed",
+      "revision": 1,
+      "created_at": "2026-12-17T09:00:00Z"
+    },
+    {
+      "id": "disc-sample-0002",
+      "kind": "telemetry_gap",
+      "question": "¿Qué volquetes dejan de transmitir y por cuánto tiempo?",
+      "summary": "EXAMPLE: un volquete concentra los huecos de telemetría.",
+      "why_it_matters": "EXAMPLE: sin telemetría no se puede medir combustible.",
+      "recommended_decision": "EXAMPLE: revisar el equipo del volquete afectado.",
+      "draft_justification": "EXAMPLE: los huecos superan 5 minutos.",
+      "impact": {
+        "label": "Horas sin señal",
+        "value": 96.5,
+        "unit": "h",
+        "ci_low": null,
+        "ci_high": null
+      },
+      "figures": [
+        {
+          "label": "Huecos",
+          "value": 41,
+          "unit": "",
+          "note": "EXAMPLE"
+        }
+      ],
+      "evidence": {
+        "method": "Cluster bootstrap by truck-day, 2000 resamples (EXAMPLE)",
+        "n": 1240,
+        "clusters": 186,
+        "seed": 20261217,
+        "period": {
+          "from": "2026-08-15",
+          "to": "2026-09-14"
+        },
+        "table": {
+          "columns": [
+            "Segmento",
+            "Viajes",
+            "Diferencia (min)"
+          ],
+          "rows": [
+            [
+              "06 h",
+              "412",
+              "12.4"
+            ],
+            [
+              "18 h",
+              "388",
+              "11.9"
+            ],
+            [
+              "Resto",
+              "440",
+              "0.6"
+            ]
+          ]
+        }
+      },
+      "certainty": "media",
+      "priority": "media",
+      "text_source": "template",
+      "verified_numbers": false,
+      "known_case": null,
+      "hypothesis": "EXAMPLE hypothesis: the difference is concentrated in one segment.",
+      "alternatives": [
+        "EXAMPLE alternative A: mix of materials",
+        "EXAMPLE alternative B: fewer active trucks"
+      ],
+      "limitations": ["EXAMPLE limitation: one month of history."],
+      "support_level": "indirecta",
+      "owner_suggested": "Jefe de guardia",
+      "verification_method": "Comparar antes y después con el verificador (EXAMPLE).",
+      "novelty": "nuevo",
+      "result_ids": [
+        "res-sample-02a",
+        "res-sample-02b"
+      ],
+      "origin": "historical",
+      "state": "proposed",
+      "revision": 1,
+      "created_at": "2026-12-17T09:00:00Z"
+    },
+    {
+      "id": "disc-sample-0003",
+      "kind": "overload",
+      "question": "¿Qué palas cargan por encima del límite?",
+      "summary": "EXAMPLE: una pala supera el 120 % con frecuencia.",
+      "why_it_matters": "EXAMPLE: sobrecarga acelera el desgaste.",
+      "recommended_decision": "EXAMPLE: validar el límite con el fabricante.",
+      "draft_justification": "EXAMPLE: 8 % de viajes sobre 120 %.",
+      "impact": {
+        "label": "Viajes sobre el límite",
+        "value": 8.2,
+        "unit": "%",
+        "ci_low": 6.9,
+        "ci_high": 9.6
+      },
+      "figures": [],
+      "evidence": {
+        "method": "Cluster bootstrap by truck-day, 2000 resamples (EXAMPLE)",
+        "n": 1240,
+        "clusters": 186,
+        "seed": 20261217,
+        "period": {
+          "from": "2026-08-15",
+          "to": "2026-09-14"
+        },
+        "table": {
+          "columns": [
+            "Segmento",
+            "Viajes",
+            "Diferencia (min)"
+          ],
+          "rows": [
+            [
+              "06 h",
+              "412",
+              "12.4"
+            ],
+            [
+              "18 h",
+              "388",
+              "11.9"
+            ],
+            [
+              "Resto",
+              "440",
+              "0.6"
+            ]
+          ]
+        }
+      },
+      "certainty": "media",
+      "priority": "alta",
+      "text_source": "llm",
+      "verified_numbers": true,
+      "known_case": "carga",
+      "hypothesis": "EXAMPLE hypothesis: the difference is concentrated in one segment.",
+      "alternatives": [
+        "EXAMPLE alternative A: mix of materials",
+        "EXAMPLE alternative B: fewer active trucks"
+      ],
+      "limitations": ["EXAMPLE limitation: one month of history."],
+      "support_level": "calibracion_pendiente",
+      "owner_suggested": "Jefe de guardia",
+      "verification_method": "Comparar antes y después con el verificador (EXAMPLE).",
+      "novelty": "nuevo",
+      "result_ids": [
+        "res-sample-03a",
+        "res-sample-03b"
+      ],
+      "origin": "agent",
+      "state": "modification_requested",
+      "revision": 1,
+      "created_at": "2026-12-17T09:00:00Z"
+    },
+    {
+      "id": "disc-sample-0004",
+      "kind": "data_quality",
+      "question": "¿Cuántos viajes se cierran con datos imposibles?",
+      "summary": "EXAMPLE: hay cierres con pesos negativos.",
+      "why_it_matters": "EXAMPLE: contamina los reportes.",
+      "recommended_decision": "EXAMPLE: validar al cerrar el viaje.",
+      "draft_justification": "EXAMPLE: se repite cada semana.",
+      "impact": {
+        "label": "Viajes con datos imposibles",
+        "value": 210,
+        "unit": "viajes",
+        "ci_low": null,
+        "ci_high": null
+      },
+      "figures": [],
+      "evidence": {
+        "method": "Cluster bootstrap by truck-day, 2000 resamples (EXAMPLE)",
+        "n": 1240,
+        "clusters": 186,
+        "seed": 20261217,
+        "period": {
+          "from": "2026-08-15",
+          "to": "2026-09-14"
+        },
+        "table": {
+          "columns": [
+            "Segmento",
+            "Viajes",
+            "Diferencia (min)"
+          ],
+          "rows": [
+            [
+              "06 h",
+              "412",
+              "12.4"
+            ],
+            [
+              "18 h",
+              "388",
+              "11.9"
+            ],
+            [
+              "Resto",
+              "440",
+              "0.6"
+            ]
+          ]
+        }
+      },
+      "certainty": "baja",
+      "priority": "baja",
+      "text_source": "template",
+      "verified_numbers": true,
+      "known_case": "higiene",
+      "hypothesis": "EXAMPLE hypothesis: the difference is concentrated in one segment.",
+      "alternatives": [
+        "EXAMPLE alternative A: mix of materials",
+        "EXAMPLE alternative B: fewer active trucks"
+      ],
+      "limitations": ["EXAMPLE limitation: one month of history."],
+      "support_level": "indirecta",
+      "owner_suggested": "Jefe de guardia",
+      "verification_method": "Comparar antes y después con el verificador (EXAMPLE).",
+      "novelty": "actualizado",
+      "result_ids": [
+        "res-sample-04a",
+        "res-sample-04b"
+      ],
+      "origin": "agent",
+      "state": "dismissed",
+      "revision": 2,
+      "created_at": "2026-12-17T09:00:00Z"
+    }
+  ]
+}

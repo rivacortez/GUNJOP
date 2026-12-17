@@ -38,6 +38,14 @@ create index telemetria_camion_fecha_hora on telemetria (camion, fecha_hora);
 """
 
 
+@pytest.fixture(autouse=True)
+def _isolated_agent_env(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
+    """No test ever sees a real key, starts the agent by accident or writes into api/var."""
+    for k in ("OPENAI_API_KEY", "OPENAI_MODEL", "DISCOVERY_AGENT_ENABLED", "BRECHA_LOCAL_TOKEN"):
+        monkeypatch.delenv(k, raising=False)
+    monkeypatch.setenv("DISCOVERY_VAR_DIR", str(tmp_path / "var"))
+
+
 @pytest.fixture(scope="session")
 def synthetic() -> Synthetic:
     return generate()

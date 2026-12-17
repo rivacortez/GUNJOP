@@ -421,6 +421,256 @@
           }
         }
       }
+    },
+    "/api/v1/discoveries": {
+      "get": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "List Discoveries",
+        "operationId": "list_discoveries_api_v1_discoveries_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response List Discoveries Api V1 Discoveries Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/runs": {
+      "post": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Start Run",
+        "operationId": "start_run_api_v1_discoveries_runs_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RunIn"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Body"
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Start Run Api V1 Discoveries Runs Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/runs/{run_id}": {
+      "get": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Get Run",
+        "operationId": "get_run_api_v1_discoveries_runs__run_id__get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Run Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Run Api V1 Discoveries Runs  Run Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/{discovery_id}": {
+      "get": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Get Discovery",
+        "operationId": "get_discovery_api_v1_discoveries__discovery_id__get",
+        "parameters": [
+          {
+            "name": "discovery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discovery Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Discovery Api V1 Discoveries  Discovery Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/{discovery_id}/payload": {
+      "get": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Get Payload",
+        "operationId": "get_payload_api_v1_discoveries__discovery_id__payload_get",
+        "parameters": [
+          {
+            "name": "discovery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discovery Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Payload Api V1 Discoveries  Discovery Id  Payload Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/discoveries/{discovery_id}/feedback": {
+      "post": {
+        "tags": [
+          "discoveries"
+        ],
+        "summary": "Post Feedback",
+        "operationId": "post_feedback_api_v1_discoveries__discovery_id__feedback_post",
+        "parameters": [
+          {
+            "name": "discovery_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Discovery Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/FeedbackIn"
+              }
+            }
+          }
+        },
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
@@ -529,6 +779,62 @@
         ],
         "title": "DatasetInfo"
       },
+      "FeedbackIn": {
+        "properties": {
+          "verdict": {
+            "type": "string",
+            "enum": [
+              "approve",
+              "modify",
+              "request_evidence",
+              "dismiss",
+              "learned"
+            ],
+            "title": "Verdict"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 1000,
+            "title": "Reason",
+            "default": ""
+          },
+          "role": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Role"
+          },
+          "edited_proposal": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Edited Proposal"
+          },
+          "outcome": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/OutcomeIn"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "verdict",
+          "role"
+        ],
+        "title": "FeedbackIn"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -600,6 +906,45 @@
         ],
         "title": "KpiId"
       },
+      "OutcomeIn": {
+        "properties": {
+          "kpi": {
+            "type": "string",
+            "maxLength": 60,
+            "title": "Kpi"
+          },
+          "base_start": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Base Start"
+          },
+          "base_end": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "Base End"
+          },
+          "new_start": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "New Start"
+          },
+          "new_end": {
+            "type": "string",
+            "maxLength": 10,
+            "title": "New End"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "required": [
+          "kpi",
+          "base_start",
+          "base_end",
+          "new_start",
+          "new_end"
+        ],
+        "title": "OutcomeIn"
+      },
       "Role": {
         "type": "string",
         "enum": [
@@ -612,6 +957,42 @@
           "operador"
         ],
         "title": "Role"
+      },
+      "RunIn": {
+        "properties": {
+          "from": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "From"
+          },
+          "to": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 10
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "To"
+          },
+          "force": {
+            "type": "boolean",
+            "title": "Force",
+            "default": false
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "RunIn"
       },
       "SourceStatus": {
         "properties": {

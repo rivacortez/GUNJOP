@@ -2,6 +2,15 @@
 name = "brecha-api"
 version = "1.0.0"
 requires-python = ">=3.12"
+dependencies = [
+    "fastapi~=0.168.1",
+    "uvicorn[standard]~=0.58.0",
+    "psycopg[binary]~=3.3.10",
+    "psycopg-pool~=3.3.4",
+    "pydantic~=2.14.4",
+    "pydantic-settings~=2.16.4",
+    "openai~=3.72.0",
+]
 
 [tool.ruff]
 line-length = 100
@@ -15,6 +24,7 @@ ignore = ["B008"]
 [tool.ruff.lint.per-file-ignores]
 "tests/*" = ["S101", "S105", "S106", "S311", "E501"]
 "brecha/source.py" = ["E501"]  # SQL text
+"brecha/discovery/*" = ["E501", "S608"]  # Spanish text; SQL built from fixed column names only
 "brecha/analytics/verifier.py" = ["C408"]  # dict(...) specs mirror analysis/verify.py
 
 [tool.mypy]

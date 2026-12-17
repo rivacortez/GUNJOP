@@ -1,6 +1,7 @@
-/* Read-only client for the Brecha API (GET only, under /api/v1). Pure: no bundled
-   JSON and no DOM, so it runs under node --test with an injected fetch.
-   Nothing here ever sends a body or a method other than GET. */
+/* Client for the Brecha API (under /api/v1). Pure: no bundled JSON and no DOM, so it
+   runs under node --test with an injected fetch.
+   Every request is a GET, with two exceptions at the bottom: postDiscoveryFeedback() and
+   postDiscoveryRun(), the only functions that send a body (local API only). */
 
 export type FetchFn = typeof fetch;
 
@@ -182,4 +183,116 @@ export function verifyErrorMessage(e: unknown): string {
   if (e instanceof DOMException && e.name === "AbortError")
     return "El servidor tardó demasiado en responder. Inténtalo de nuevo.";
   return "No se pudo conectar con el servidor.";
+}
+
+/* ---------- discoveries (live mode only) ---------- */
+
+type Opts = { fetchFn?: FetchFn; timeoutMs?: number };
+
+/** GET /discoveries: the agent status and its findings, as the server sent them. */
+export const fetchDiscoveries = (url: string, opts: Opts = {}) =>
+  getJson(apiBase(url), "/discoveries", opts);
+
+/** GET /discoveries/{id}: the full dossier, including revisions[]. */
+export const fetchDiscoveryDossier = (url: string, id: string, opts: Opts = {}) =>
+  getJson(apiBase(url), `/discoveries/${encodeURIComponent(id)}`, opts);
+
+/** GET /discoveries/{id}/payload: exactly what was sent to the model. Rejects with ApiError(404) if none. */
+export const fetchDiscoveryPayload = (url: string, id: string, opts: Opts = {}) =>
+  getJson(apiBase(url), `/discoveries/${encodeURIComponent(id)}/payload`, opts);
+
+/** GET /discoveries/runs/{run_id}. */
+export const fetchDiscoveryRun = (url: string, runId: string, opts: Opts = {}) =>
+  getJson(apiBase(url), `/discoveries/runs/${encodeURIComponent(runId)}`, opts);
+
+/* ---- The ONLY non-GET calls of the app: two explicit functions below. ----
+   Rules: only against a local API (localhost / 127.0.0.1 / ::1), and the optional
+   X-Brecha-Token header is sent when a token is configured. Nothing else ever posts. */
+
+/** True when the API base URL points at this machine. */
+export function isLocalApi(url: string): boolean {
+  try {
+    const h = new URL(apiBase(url)).hostname;
+    return h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+  } catch {
+    return false;
+  }
+}
+
+async function postLocal(
+  url: string,
+  path: string,
+  body: unknown,
+  opts: Opts & { token?: string },
+): Promise<Response | null> {
+  if (!isLocalApi(url)) return null;
+  const f = opts.fetchFn ?? fetch;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 8000);
+  try {
+    const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "application/json" };
+    if (opts.token) headers["X-Brecha-Token"] = opts.token;
+    return await f(`${apiBase(url)}${path}`, {
+      method: "POST",
+      headers,
+      body: JSON.stringify(body),
+      signal: ctl.signal,
+    });
+  } catch {
+    return null;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export interface WriteResult {
+  ok: boolean;
+  /** HTTP status; null when nothing reached the server (not local, offline). */
+  status: number | null;
+  detail: string;
+}
+
+/** POST /discoveries/{id}/feedback. localStorage is the source of truth for the UI, so this
+    never throws: the caller gets the outcome (204 = ok) and shows a refusal in one line. */
+export async function postDiscoveryFeedback(
+  url: string,
+  id: string,
+  body: {
+    verdict: string;
+    reason: string;
+    role: string;
+    edited_proposal?: string;
+    outcome?: { kpi: string; base_start: string; base_end: string; new_start: string; new_end: string };
+  },
+  opts: Opts & { token?: string } = {},
+): Promise<WriteResult> {
+  const res = await postLocal(url, `/discoveries/${encodeURIComponent(id)}/feedback`, body, opts);
+  if (!res) return { ok: false, status: null, detail: "" };
+  if (res.ok) return { ok: true, status: res.status, detail: "" };
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    /* no body */
+  }
+  return { ok: false, status: res.status, detail: detailOf(json) };
+}
+
+/** POST /discoveries/runs: asks the server to analyse a period. Returns the raw 202 body
+    ({run_id, skipped?, message?}); throws ApiError / Error with a Spanish message when it cannot start. */
+export async function postDiscoveryRun(
+  url: string,
+  body: { from?: string; to?: string; force?: boolean },
+  opts: Opts & { token?: string } = {},
+): Promise<unknown> {
+  const res = await postLocal(url, "/discoveries/runs", body, opts);
+  if (!res) throw new Error("No se pudo iniciar el análisis: se necesita el servidor local en vivo.");
+  let json: unknown = null;
+  try {
+    json = await res.json();
+  } catch {
+    /* no body */
+  }
+  if (!res.ok) throw new ApiError(res.status, detailOf(json));
+  return json;
 }

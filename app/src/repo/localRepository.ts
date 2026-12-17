@@ -4,6 +4,7 @@ import type { Collection, Collections, Repository } from "./repository";
 const KEYS: Record<Collection, string> = {
   actions: "brecha.actions.v1",
   loop: "brecha.loop.v1",
+  discoveries: "brecha.discoveries.v1",
 };
 
 type KV = Pick<Storage, "getItem" | "setItem">;

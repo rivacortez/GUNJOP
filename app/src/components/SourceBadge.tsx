@@ -10,7 +10,7 @@ function hhmm(iso: string | undefined): string {
 }
 
 const EXPLAIN =
-  "El servidor es de solo lectura: solo entrega datos. Tus decisiones, acciones y bitácora se quedan en este navegador.";
+  "El servidor entrega datos. Tus decisiones, acciones y bitácora se quedan en este navegador; solo la retroalimentación de Descubrimientos se envía al servidor local.";
 
 export function SourceBadge({ className }: { className?: string }) {
   const { mode, generatedAt } = DATA_SOURCE;

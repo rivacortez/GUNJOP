@@ -26,13 +26,29 @@ Usé Claude Code durante todo el reto. Yo definí el alcance y revisé cada camb
 | Imagen de arquitectura generada con IA                         | Tiene imprecisiones: dibuja tablas `produccion`, `despacho` y `equipos` que no existen (la fuente solo tiene `ciclos` y `telemetria`); sugiere almacenamiento derivado en PostgreSQL de la fuente, que es de solo lectura; dice "Sin backend en la nube" y "GitHub Pages" aunque se construyó API en Render y SPA en Vercel; typo "Processamiento". Se conserva solo como visión objetivo | [docs/arquitectura.md](docs/arquitectura.md)                                       |
 | Laboratorio en vivo con ESP32                                  | **Descartado**: no responde a la pregunta del reto y no se puede verificar con datos reales                                                                                                                                                                                                                                                                                               | Decisión de alcance                                                                |
 
+## El agente de descubrimientos
+
+**Quién propuso qué.** Yo propuse el agente y aporté una especificación generada con otro asistente. Claude Code la contrastó con el repo y la documentación antes de construir. El LLM del producto es OpenAI, **por elección mía**; Claude Code escribió el código.
+
+| Lo que decía la especificación                                  | Lo que corregimos                                                                                                                                                                           | Evidencia                                                                 |
+| --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Reutilizar la base de datos del backend                         | Esa base no existe: la API es de solo lectura sobre la fuente. La memoria del agente es un **SQLite local** (`api/var/`, ignorado por git)                                                  | `api/README.md`                                                           |
+| El agente funcionaría en el despliegue                          | No puede correr en Render: la fuente solo es accesible por mi túnel SSH local. La demostración es local                                                                                     | [docs/agente.md](docs/agente.md)                                          |
+| Nombre de modelo recordado de memoria                           | Se verificó en la documentación de OpenAI: `gpt-6.2-sol`, listado como «Latest · Price-performance balance». Es configurable con `OPENAI_MODEL`                                             | `api/brecha/config.py`                                                    |
+| Enviar datos crudos al modelo (di un consentimiento más amplio) | Aun con ese permiso, **no se envían filas, operadores, GPS ni credenciales**: solo resultados agregados con allowlist de columnas                                                           | `api/brecha/discovery/guard.py`; «Ver lo que se envió al modelo» en la UI |
+| La API «solo GET»                                               | Ya no es cierto: hay 2 POST locales (corridas y feedback) que escriben solo en el SQLite local, con controles de loopback, `Origin` y token opcional. README y arquitectura se actualizaron | README, sección 8                                                         |
+
+**Garantías de diseño.** El modelo no escribe SQL ni produce cifras: todo número sale de herramientas Python y un Evidence Gate determinístico decide qué se muestra. Un humano aprueba, y el éxito se registra solo si el verificador existente dice «mejora».
+
+**Sin verificar todavía.** No se ha ejecutado una corrida real con OpenAI; queda una prueba en vivo supervisada. Las notas humanas son texto libre y viajan al modelo: no deben contener nombres de personas.
+
 Otras correcciones menores del build (también en la bitácora): la API devolvía 400 en vez de 413 con cuerpos _chunked_; un caso de prueba de path traversal era normalizado por el cliente HTTP; el default de `DATA_DIR` apuntaba a una carpeta que no existía. La autoevaluación de usabilidad encontró 8 fallos de la primera versión (por ejemplo, acción próxima del jefe de guardia apuntando al caso equivocado) y se arreglaron.
 
 ## Prácticas de seguridad
 
 - **Credenciales fuera de prompts y archivos.** Abrí el túnel SSH y escribí la contraseña yo mismo en mi terminal; vive en el archivo de credenciales de libpq. La IA nunca la puso en un comando.
 - **Consultas de solo lectura y deliberadas.** Usuario sin permisos de escritura (INSERT = false). No se descargó la tabla completa de telemetría (281 MB): la IA calculó características por ciclo en el servidor y guardó solo datos derivados.
-- **Sin LLM sobre datos del cliente.** Ningún dato de la operación se envió a una API de modelo dentro del producto. El verificador es estadística determinística, y las filas crudas se procesan en el navegador y nunca se suben.
+- **LLM solo sobre agregados.** El verificador es estadística determinística, y las filas crudas se procesan en el navegador y nunca se suben. El agente opcional de descubrimientos (local) envía a OpenAI únicamente resultados agregados, sin filas, operadores, GPS ni credenciales; cada solicitud queda guardada y es auditable. Aún no hubo ninguna corrida real.
 - **Datos crudos fuera del repo.** `data/raw/`, filas con nombres de operadores y marcas de tiempo por camión están en `.gitignore`. La publicación de agregados está sujeta a autorización del titular de los datos.
 - **Verificar, no asumir.** A través de la VPN, todos los puertos TCP parecían abiertos (falsos positivos); solo un saludo real de protocolo demostró qué escuchaba.
 

@@ -14,6 +14,7 @@ import {
 import { roleById } from "../domain/roles";
 import { fmtDate } from "../lib/format";
 import { download } from "../lib/store";
+import { useDiscoveryRecords } from "../domain/discoveryStore";
 
 const WHEN = new Intl.DateTimeFormat("es-PE", {
   dateStyle: "medium",
@@ -31,6 +32,8 @@ const TODAY = new Date().toISOString().slice(0, 10);
 
 export default function Logbook() {
   const { loops, log, replaceAll, clear } = useLoop();
+  const { store } = useDiscoveryRecords();
+  const fromAgent = Object.values(store.records).filter((r) => loops[r.discovery.id]?.decision);
   const [msg, setMsg] = useState("");
   const fileRef = useRef<HTMLInputElement>(null);
   const onImport = async (f: File | undefined) => {
@@ -89,6 +92,29 @@ export default function Logbook() {
               </li>
             );
           })}
+          {fromAgent.map((r) => {
+            const l = loops[r.discovery.id];
+            return (
+              <li
+                key={r.discovery.id}
+                className="grid gap-1 px-4 py-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:gap-x-6"
+              >
+                <a href={`#/decision/${r.discovery.id}`} className="font-medium">
+                  {r.discovery.question}
+                </a>
+                <span className="text-sm sm:text-right">
+                  {l?.decision
+                    ? `${DECISION_LABEL[l.decision.verdict]} · ${formatDay(l.decision.date)}`
+                    : "Pendiente"}
+                </span>
+                <span className="text-sm text-muted-foreground sm:col-span-2">
+                  Del agente (rev {r.revision})
+                  {l?.intervention ? ` · Intervención: ${l.intervention.from} a ${l.intervention.to}` : ""}
+                  {r.learned ? ` · Aprendizaje: ${r.learned.outcome}` : ""}
+                </span>
+              </li>
+            );
+          })}
         </ul>
       </section>
 
@@ -106,7 +132,9 @@ export default function Logbook() {
                   <span>{roleById(e.role).name}</span>
                   <span aria-hidden="true">·</span>
                   <span className="whitespace-nowrap">
-                    Caso {caseById(e.caseId)?.number}
+                    {caseById(e.caseId)
+                      ? `Caso ${caseById(e.caseId)?.number}`
+                      : "Descubrimiento"}
                   </span>
                   <span aria-hidden="true">·</span>
                   <span>{STAGES.find((s) => s.id === e.stage)?.label}</span>

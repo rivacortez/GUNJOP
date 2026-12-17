@@ -27,7 +27,7 @@
 
 Términos técnicos: [Glosario](#glosario)
 
-Documentos de detalle: [hallazgos](docs/hallazgos.md) · [metodología](docs/metodologia.md) · [arquitectura](docs/arquitectura.md) · [usabilidad](docs/usability-test.md) · [IA.md](IA.md) · [FINDINGS](analysis/FINDINGS.md)
+Documentos de detalle: [hallazgos](docs/hallazgos.md) · [metodología](docs/metodologia.md) · [arquitectura](docs/arquitectura.md) · [agente](docs/agente.md) · [usabilidad](docs/usability-test.md) · [IA.md](IA.md) · [FINDINGS](analysis/FINDINGS.md)
 
 ---
 
@@ -162,6 +162,18 @@ Cómo lo mide: agrupa los viajes de un mismo camión, guardia y día (_cluster_)
 | ----------------------------------------------------- | --------------------------------------------------------------------- | --------------------------------------------------------------------- |
 | ![Inicio](docs/screenshots/home-todos-1440-light.png) | ![Jefe de guardia](docs/screenshots/home-jefe_guardia-1440-light.png) | ![Decisión](docs/screenshots/decision-relevo-medicion-1440-light.png) |
 
+### El agente de descubrimientos
+
+Un agente en segundo plano, **solo en modo live y en tu máquina**, revisa los datos y propone descubrimientos para que un humano decida. Usa la API Responses de OpenAI (modelo configurable con `OPENAI_MODEL`, por defecto `gpt-6.2-sol`) con llamadas a funciones estrictas sobre 12 herramientas Python permitidas. Todo número sale de esas herramientas, nunca del modelo, y no escribe SQL. Un **Evidence Gate** determinístico (existencia, magnitud, consistencia, contradicción, reproducibilidad, accionabilidad, novedad y corrección Benjamini–Hochberg) decide qué se muestra como respaldado; una corrida puede terminar sin hallazgos. Está desactivado por defecto (`DISCOVERY_AGENT_ENABLED=false`).
+
+| Hace                                                                                                     | Nunca hace                                                                                |
+| -------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
+| Propone descubrimientos con evidencia y deja que tú apruebes, pidas cambios o más evidencia, o descartes | Actuar sobre la maquinaria o los procesos                                                 |
+| Aprobado, pasa a Decidir → Ejecutar → Medir; el éxito se registra solo si el verificador dice «mejora»   | Inventar cifras ni escribir SQL                                                           |
+| Envía a OpenAI solo resultados agregados, auditables en la UI                                            | Enviar filas, nombres de operadores, GPS o credenciales; escribir en la base de la fuente |
+
+**No se ha ejecutado aún una corrida real con OpenAI**; queda pendiente una prueba en vivo supervisada. Detalle: [docs/agente.md](docs/agente.md).
+
 ## 6. Arquitectura
 
 **Arquitectura integral (visión objetivo):** del volquete a la decisión.
@@ -170,7 +182,7 @@ Cómo lo mide: agrupa los viajes de un mismo camión, guardia y día (_cluster_)
 
 _Imagen generada con IA como visión objetivo. Lo construido para este reto es lo siguiente; las diferencias están en [docs/arquitectura.md](docs/arquitectura.md#arquitectura-de-referencia-visión-objetivo)._
 
-Lo **construido** (el backend es de solo lectura):
+Lo **construido** (la fuente de datos es de solo lectura; el agente escribe solo en un SQLite local):
 
 ```mermaid
 flowchart LR
@@ -182,18 +194,21 @@ flowchart LR
         SPA --- W
         SPA --- LS
     end
-    SPA -->|"GET /api/v1"| API["FastAPI de solo lectura<br/>SOURCE_MODE = live | snapshot"]
+    SPA -->|"GET /api/v1<br/>+ 2 POST del agente (solo live, local)"| API["FastAPI<br/>SOURCE_MODE = live | snapshot"]
     API -->|"live (solo en la máquina del autor)<br/>túnel SSH, usuario y transacción de solo lectura"| PG[("Postgres de la fuente<br/>provisto por el reto")]
     API -->|"snapshot (por defecto)"| J["Agregados JSON"]
+    API -.->|"live + agente activado"| AG["Agente de descubrimientos<br/>12 herramientas + Evidence Gate"]
+    AG -->|"solo agregados"| OAI["OpenAI<br/>API Responses"]
+    AG --- SQ[("SQLite local api/var<br/>memoria del agente")]
 ```
 
-| Aspecto    | Decisión                                                                                                                                                                                            |
-| ---------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Modos      | `SOURCE_MODE=live` consulta la fuente por un túnel que el autor abre a mano (localhost:5433); `snapshot` sirve los mismos agregados como JSON. **Mismas funciones** que el análisis offline         |
-| Endpoints  | Solo GET bajo `/api/v1`: `/health`, `/data/app`, `/data/kpis`, `/verify?kpi=&base_start=&base_end=&new_start=&new_end=` (mismo método que `analysis/verify.py`). Cualquier otro método devuelve 405 |
-| Escrituras | Ninguna en servidor. Decisiones, acciones y bitácora viven solo en el `localStorage` del usuario                                                                                                    |
-| Privacidad | Ninguna respuesta contiene nombres de operadores, GPS ni registros por fila (hay test con base sintética)                                                                                           |
-| Frontend   | La SPA indica si los datos son _live_ o _snapshot_                                                                                                                                                  |
+| Aspecto    | Decisión                                                                                                                                                                                                                                                                                           |
+| ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Modos      | `SOURCE_MODE=live` consulta la fuente por un túnel que el autor abre a mano (localhost:5433); `snapshot` sirve los mismos agregados como JSON. **Mismas funciones** que el análisis offline                                                                                                        |
+| Endpoints  | GET bajo `/api/v1`: `/health`, `/data/app`, `/data/kpis`, `/verify?kpi=&base_start=&base_end=&new_start=&new_end=` (mismo método que `analysis/verify.py`) y `/discoveries`. Solo hay **dos POST**: `/discoveries/runs` y `/discoveries/{id}/feedback`. Cualquier otro método devuelve 405         |
+| Escrituras | La fuente nunca se escribe. Los dos POST solo existen en modo live, desde loopback, con `Origin` permitido y `X-Brecha-Token` opcional, y escriben en el SQLite local del agente (`api/var/`, ignorado por git). Decisiones, acciones y bitácora de la app siguen en el `localStorage` del usuario |
+| Privacidad | Ninguna respuesta contiene nombres de operadores, GPS ni registros por fila (hay test con base sintética)                                                                                                                                                                                          |
+| Frontend   | La SPA indica si los datos son _live_ o _snapshot_ y distingue los hallazgos históricos (los 5 casos analizados) de los generados por el agente                                                                                                                                                    |
 
 Detalle: [docs/arquitectura.md](docs/arquitectura.md).
 
@@ -225,26 +240,38 @@ cd app && VITE_API_URL=http://127.0.0.1:8000 npm run dev
 
 La conexión es de solo lectura (`default_transaction_read_only`, timeout de sentencia); libpq lee la contraseña de pgpass; el resultado se cachea 15 min.
 
+**(b2) Agente de descubrimientos** (sobre el modo live; opcional)
+
+```bash
+export OPENAI_API_KEY=<tu-clave>          # en tu terminal, nunca en un archivo. PowerShell: $env:OPENAI_API_KEY = "<tu-clave>"
+export DISCOVERY_AGENT_ENABLED=true       # reinicia uvicorn; luego, en la app: Descubrimientos → «Analizar periodo»
+# opcional: OPENAI_MODEL=<id-del-modelo> (por defecto gpt-6.2-sol), BRECHA_LOCAL_TOKEN=<token-local>
+```
+
+Sin `OPENAI_API_KEY` corre con un planificador determinístico y texto de plantilla. Variables y detalle: [docs/agente.md](docs/agente.md).
+
 **(c) Despliegue público (snapshot)**
 
 - API en Render (plan gratuito: se duerme y la primera petición tarda ~1 min en despertar) y SPA en Vercel. <!-- TODO: URL Vercel -->
+- **El agente no corre en Render:** la fuente solo es alcanzable por tu túnel SSH local. La demostración del agente es local.
 - `VITE_API_URL` se lee **en tiempo de build**: si cambia la URL de la API, hay que reconstruir la SPA.
 - Reproducir el análisis offline requiere la base provista por el reto (no incluida): [analysis/FINDINGS.md](analysis/FINDINGS.md#reproduce).
 
 ## 8. Seguridad y privacidad
 
-| Capa                  | Medida                                                                                                                                  |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
-| Solo lectura, 3 capas | Usuario de BD sin permisos de escritura · transacción `default_transaction_read_only` · API solo GET (otros métodos: 405)               |
-| Credenciales          | Ninguna en el repo ni en la nube; la contraseña vive en pgpass y la escribió el autor en su terminal                                    |
-| Datos                 | Los datos crudos nunca se publican; solo agregados, sin nombres de operadores, GPS ni filas                                             |
-| Autorización          | Publicación sujeta a autorización del titular de los datos                                                                              |
-| IA                    | Ningún LLM procesa datos del cliente; el verificador es estadística determinística                                                      |
-| Huella en el servidor | La actividad del servidor queda registrada, por eso las consultas son pocas, cacheadas (15 min) y el servidor escucha solo en 127.0.0.1 |
+| Capa                  | Medida                                                                                                                                                                                                                                                                                                                                                     |
+| --------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Solo lectura, 3 capas | Usuario de BD sin permisos de escritura · transacción `default_transaction_read_only` · API de solo lectura salvo 2 POST locales del agente (otros métodos: 405)                                                                                                                                                                                           |
+| POST del agente       | Solo modo live, cliente loopback, `Origin` en la lista permitida, `X-Brecha-Token` opcional; escriben en SQLite local, nunca en la fuente                                                                                                                                                                                                                  |
+| Credenciales          | Ninguna en el repo ni en la nube; la contraseña vive en pgpass y la escribió el autor en su terminal; la clave de OpenAI solo en tu terminal                                                                                                                                                                                                               |
+| Datos                 | Los datos crudos nunca se publican; solo agregados, sin nombres de operadores, GPS ni filas                                                                                                                                                                                                                                                                |
+| Autorización          | Publicación sujeta a autorización del titular de los datos                                                                                                                                                                                                                                                                                                 |
+| IA en el producto     | El verificador y todas las cifras son estadística determinística. Solo el agente (opcional, local) usa un LLM, y recibe **solo resultados agregados** (sin filas, operadores, GPS ni credenciales); cada solicitud queda guardada y es auditable en la UI. Salvedad: las notas humanas son texto libre y viajan al modelo; no escribas nombres de personas |
+| Huella en el servidor | La actividad del servidor queda registrada, por eso las consultas son pocas, cacheadas (15 min) y el servidor escucha solo en 127.0.0.1                                                                                                                                                                                                                    |
 
 ## 9. Uso de IA
 
-Usé Claude Code durante todo el reto: yo definí el alcance y revisé cada cambio; la IA escribió código, consultas y borradores. Corregí, entre otras cosas, un promedio de balanza (234.0 → 234.4 t), la confusión de material en FR01, las «885 h» de relevo, un IC sin agrupar por clusters y un veredicto del verificador que estaba predeterminado. Detalle de qué dio la IA y qué corregí: **[IA.md](IA.md)** · bitácora: [ai-log.md](ai-log.md).
+Usé Claude Code durante todo el reto (y, dentro del producto, el agente opcional de descubrimientos usa un modelo de OpenAI por elección del autor; ver [docs/agente.md](docs/agente.md)): yo definí el alcance y revisé cada cambio; la IA escribió código, consultas y borradores. Corregí, entre otras cosas, un promedio de balanza (234.0 → 234.4 t), la confusión de material en FR01, las «885 h» de relevo, un IC sin agrupar por clusters y un veredicto del verificador que estaba predeterminado. Detalle de qué dio la IA y qué corregí: **[IA.md](IA.md)** · bitácora: [ai-log.md](ai-log.md).
 
 ## 10. Limitaciones y próximos pasos
 
@@ -255,6 +282,7 @@ Usé Claude Code durante todo el reto: yo definí el alcance y revisé cada camb
 - Operadores y exceso de velocidad: no concluyentes.
 - El resultado retrospectivo (relevo 21.34 → 26.32 min) **no** es validación independiente de la herramienta.
 - El registro como carga objetivo es un supuesto; mineral/estéril se clasifica por nombre de destino.
+- El agente de descubrimientos no se ha ejecutado aún con OpenAI real (prueba en vivo supervisada pendiente) y no corre en el despliegue público.
 - No hay prueba con usuarios reales: [docs/usability-test.md](docs/usability-test.md) es un protocolo más una autoevaluación heurística.
 
 **Próximos pasos**
@@ -289,11 +317,14 @@ Términos técnicos de este documento, en palabras de operación.
 
 ```
 README.md, IA.md   Entregables del reto
-docs/              hallazgos, metodología, arquitectura, usabilidad; img/ y screenshots/
+docs/              hallazgos, metodología, arquitectura, agente, usabilidad; img/ y screenshots/
 analysis/          Scripts de análisis, verify.py, prueba de paridad, FINDINGS.md
 sql/               Consultas de solo lectura contra la base provista
 app/               SPA Vite + React + TypeScript (verificador en Web Worker)
-api/               FastAPI de solo lectura (live | snapshot)
+  src/pages/       Discoveries.tsx y DiscoveryDecision.tsx: UI del agente
+api/               FastAPI sobre la fuente de solo lectura (live | snapshot)
+  brecha/discovery/  Agente: herramientas, Evidence Gate, guardia de números, corredor y memoria SQLite
+  var/             SQLite local del agente (ignorado por git)
 render.yaml        Blueprint de despliegue en Render
 ai-log.md          Bitácora del uso de IA
 ```

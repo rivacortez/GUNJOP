@@ -29,6 +29,12 @@ def test_contract_paths(snapshot_client: TestClient) -> None:
         f"{P}/datasets/{{name}}",
         f"{P}/cases",
         f"{P}/cases/{{case_id}}",
+        f"{P}/discoveries",
+        f"{P}/discoveries/runs",
+        f"{P}/discoveries/runs/{{run_id}}",
+        f"{P}/discoveries/{{discovery_id}}",
+        f"{P}/discoveries/{{discovery_id}}/payload",
+        f"{P}/discoveries/{{discovery_id}}/feedback",
     }
 
 

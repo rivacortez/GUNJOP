@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 from typing import Any
 
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
@@ -31,12 +32,25 @@ async def _send_json(
 
 
 class ReadOnlyMiddleware:
-    """Any method other than GET, HEAD or OPTIONS is answered 405, before routing."""
+    """Any method other than GET, HEAD or OPTIONS is answered 405, before routing.
 
-    def __init__(self, app: ASGIApp) -> None:
+    The only exception: POST on `write_pattern` (the discovery agent's own routes, live mode
+    only). They write the local agent memory, never the source database.
+    """
+
+    def __init__(self, app: ASGIApp, write_pattern: re.Pattern[str] | None = None) -> None:
         self.app = app
+        self.write_pattern = write_pattern
 
     async def __call__(self, scope: Scope, receive: Receive, send: Send) -> None:
+        if (
+            scope["type"] == "http"
+            and scope["method"] == "POST"
+            and self.write_pattern is not None
+            and self.write_pattern.fullmatch(scope["path"])
+        ):
+            await self.app(scope, receive, send)
+            return
         if scope["type"] == "http" and scope["method"] not in READ_METHODS:
             await _send_json(
                 send,

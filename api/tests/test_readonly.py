@@ -16,6 +16,8 @@ PATHS = [
     "/datasets/app-data.json",
     "/cases",
     "/cases/registro",
+    "/discoveries/runs",
+    "/discoveries/disc-abc/feedback",
     "/decisions",  # removed routers must not answer anything but 405 either
     "/anything",
 ]
@@ -31,8 +33,12 @@ def test_write_methods_answer_405(snapshot_client: TestClient, method: str, path
 
 def test_openapi_only_declares_get(snapshot_client: TestClient) -> None:
     spec = snapshot_client.get("/openapi.json").json()
+    # The ONLY non-GET routes: the discovery agent's runs and feedback (live mode only; the
+    # method guard answers 405 for them in snapshot mode, see test_discovery.py).
+    posts = {p for p, item in spec["paths"].items() if "post" in item}
+    assert posts == {f"{P}/discoveries/runs", f"{P}/discoveries/{{discovery_id}}/feedback"}
     methods = {m for item in spec["paths"].values() for m in item}
-    assert methods == {"get"}
+    assert methods == {"get", "post"}
     assert not any(
         w in p for p in spec["paths"] for w in ("decision", "action", "intervention", "learning")
     )

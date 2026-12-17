@@ -6,6 +6,7 @@ import {
   Info,
   ListChecks,
   NotebookText,
+  Sparkles,
   Scale,
   ShieldCheck,
   SlidersHorizontal,
@@ -17,6 +18,8 @@ export interface NavItem {
   key: string;
   label: string;
   icon: LucideIcon;
+  /** Small count badge, fed by the matching hook in AppNav. */
+  badge?: "discoveries";
 }
 export interface NavGroup {
   label: string;
@@ -28,6 +31,13 @@ export const NAV_GROUPS: NavGroup[] = [
     label: "Operación",
     items: [
       { href: "#/", key: "", label: "Inicio", icon: House },
+      {
+        href: "#/descubrimientos",
+        key: "descubrimientos",
+        label: "Descubrimientos",
+        icon: Sparkles,
+        badge: "discoveries",
+      },
       { href: "#/acciones", key: "acciones", label: "Acciones", icon: ListChecks },
       { href: "#/bitacora", key: "bitacora", label: "Bitácora", icon: NotebookText },
     ],

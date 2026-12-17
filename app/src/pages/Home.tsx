@@ -28,6 +28,7 @@ import {
 } from "../domain/loop";
 import { roleById, type RoleId } from "../domain/roles";
 import { kt, pct1 } from "../lib/format";
+import { useDiscoveryView } from "../domain/discoveryStore";
 import { useRole } from "../lib/store";
 
 type Prio = NonNullable<ReturnType<typeof caseById>>["priority"];
@@ -51,6 +52,20 @@ const RAIL: Record<Prio, string> = {
   warning: "bg-warning",
   neutral: "bg-axis",
 };
+
+/** One line, only when the live agent has findings waiting for a verdict. */
+function DiscoveryLine() {
+  const n = useDiscoveryView().counts.new;
+  if (n === 0) return null;
+  return (
+    <p className="text-sm">
+      <a href="#/descubrimientos">
+        {n} {n === 1 ? "descubrimiento nuevo" : "descubrimientos nuevos"} del
+        agente →
+      </a>
+    </p>
+  );
+}
 
 export default function Home() {
   const [role] = useRole();
@@ -115,6 +130,7 @@ function AllHome() {
         title={`Tu operación tiene ${pending.length} ${pending.length === 1 ? "situación que requiere" : "situaciones que requieren"} una decisión`}
         lede="Cada situación trae una decisión recomendada y su evidencia. Elige tu rol en «Ver como» (menú lateral) para ver solo lo que te toca."
       />
+      <DiscoveryLine />
       <section aria-label="Cifras clave" className="grid gap-3">
         <HeroStrip
           figures={[
@@ -365,6 +381,7 @@ function RoleScreen({ role }: { role: RoleId }) {
         eyebrow={`${roleById(role).name} · ${roleById(role).question}`}
         title={h.title}
       />
+      <DiscoveryLine />
       <section aria-label="Lo que importa" className="grid gap-5">
         <HeroStrip
           figures={h.numbers.map((n, i) => ({

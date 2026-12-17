@@ -47,3 +47,6 @@ dist/
 
 # api/data holds publish-safe aggregates that Render deploys (rootDir: api); "data/" above would hide them
 !api/data/
+
+# Local agent state (SQLite memory, runs); never published
+api/var/

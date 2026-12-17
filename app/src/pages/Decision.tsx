@@ -15,7 +15,6 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from "@/components/ui/breadcrumb";
-import { Label } from "@/components/ui/label";
 import {
   Table,
   TableBody,
@@ -38,6 +37,16 @@ import {
   Src,
   Tile,
 } from "../components/brecha";
+import { Field, RoleSelect } from "../components/form";
+import {
+  PHASES,
+  STAGE_PHASE,
+  firstOpenPhase,
+  formatWhen,
+  phaseDone,
+  phaseLock,
+  type PhaseId,
+} from "../lib/phases";
 import { plainWords } from "../lib/plain";
 import {
   Check,
@@ -70,10 +79,10 @@ import {
   DECISION_LABEL,
   LEARNING_LABEL,
   STAGES,
-  stageDone,
   useLoop,
   type DecisionVerdict,
   type LearningVerdict,
+  type LogEntry,
   type LoopState,
   type StageId,
 } from "../domain/loop";
@@ -86,7 +95,7 @@ import {
   protocolText,
   relevoTarget,
 } from "../domain/protocols";
-import { ROLES, roleById, type RoleId } from "../domain/roles";
+import { roleById, type RoleId } from "../domain/roles";
 import { fmt0, fmt1, fmtDate, formatKpi, kt } from "../lib/format";
 import { CASE_SRC } from "../lib/sources";
 import { hashParam, useRole } from "../lib/store";
@@ -107,48 +116,6 @@ const SEV = { critical: 4, serious: 3, warning: 2, neutral: 1 } as const;
 const CERT = { alta: 3, media: 2, condicionada: 1 } as const;
 
 /* ---------- presentation phases over the six domain stages ---------- */
-
-type PhaseId = "decidir" | "ejecutar" | "medir";
-const PHASES: { id: PhaseId; label: string; stages: StageId[] }[] = [
-  {
-    id: "decidir",
-    label: "Decidir",
-    stages: ["descubrimiento", "demostracion", "decision"],
-  },
-  { id: "ejecutar", label: "Ejecutar", stages: ["intervencion"] },
-  { id: "medir", label: "Medir", stages: ["medicion", "aprendizaje"] },
-];
-const STAGE_PHASE: Record<StageId, PhaseId> = {
-  descubrimiento: "decidir",
-  demostracion: "decidir",
-  decision: "decidir",
-  intervencion: "ejecutar",
-  medicion: "medir",
-  aprendizaje: "medir",
-};
-
-/** A phase is complete when its last stage is: an approved decision, the intervention, the closed cycle. */
-function phaseDone(loop: LoopState | undefined, id: PhaseId): boolean {
-  if (id === "decidir") return loop?.decision?.verdict === "aprobar";
-  if (id === "ejecutar") return stageDone(loop, "intervencion");
-  return stageDone(loop, "aprendizaje");
-}
-
-/** One-line reason when a phase cannot be opened yet; null when it is available. */
-function phaseLock(loop: LoopState | undefined, id: PhaseId): string | null {
-  if (id === "decidir") return null;
-  if (!loop?.decision) return "Primero registra la decisión.";
-  if (loop.decision.verdict !== "aprobar")
-    return `La decisión está ${DECISION_LABEL[loop.decision.verdict].toLowerCase()}: apruébala para ejecutar.`;
-  if (id === "medir" && !loop.intervention)
-    return "Primero registra la intervención.";
-  return null;
-}
-
-/** First phase that still needs work; the last one when the whole cycle is closed. */
-function firstOpenPhase(loop: LoopState | undefined): PhaseId {
-  return PHASES.find((p) => !phaseDone(loop, p.id))?.id ?? "medir";
-}
 
 /* Plain one-liners for "what to do" per case (the domain objectives stay as stored). */
 const DO_THIS: Record<CaseId, { title: string; lead: string }> = {
@@ -251,68 +218,68 @@ export default function Decision({ id }: { id: string }) {
         )}
       </section>
 
-      <section
-        aria-labelledby="log"
-        className="grid min-w-0 gap-3 border-t pt-6"
-      >
-        <h2 id="log" className="text-lg">
-          Bitácora de esta decisión
-        </h2>
-        {caseLog.length ? (
-          <div className="table-wrap">
-            <Table>
-              <TableCaption className="sr-only">
-                Registros de esta decisión, del más reciente al más antiguo
-              </TableCaption>
-              <TableHeader>
-                <TableRow>
-                  <TableHead scope="col">Cuándo</TableHead>
-                  <TableHead scope="col">Quién</TableHead>
-                  <TableHead scope="col">Etapa</TableHead>
-                  <TableHead scope="col">Qué</TableHead>
-                  <TableHead scope="col">Por qué</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {[...caseLog].reverse().map((e) => (
-                  <TableRow key={e.id}>
-                    <TableCell className="whitespace-nowrap tabular-nums">
-                      {formatWhen(e.when)}
-                    </TableCell>
-                    <TableCell>{roleById(e.role).name}</TableCell>
-                    <TableCell>
-                      {STAGES.find((s) => s.id === e.stage)?.label}
-                    </TableCell>
-                    <TableCell>{plainWords(e.what)}</TableCell>
-                    <TableCell>{plainWords(e.why)}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </div>
-        ) : (
-          <p className="small muted max-w-[68ch]">
-            Todavía no hay registros. Cada decisión, intervención, medición y
-            aprendizaje queda anotado aquí (quién, qué, por qué, cuándo).
-          </p>
-        )}
-        <a className="small w-fit" href="#/bitacora">
-          Ver la bitácora completa, exportar o importar →
-        </a>
-      </section>
+      <DecisionLog entries={caseLog} />
     </>
   );
 }
 
-function formatWhen(iso: string) {
-  const t = new Date(iso);
-  return Number.isNaN(t.getTime())
-    ? iso
-    : t.toLocaleString("es-PE", { dateStyle: "short", timeStyle: "short" });
+/* Log of one decision, newest first, with a link to the full Bitácora. */
+export function DecisionLog({ entries: caseLog }: { entries: LogEntry[] }) {
+  return (
+        <section
+          aria-labelledby="log"
+          className="grid min-w-0 gap-3 border-t pt-6"
+        >
+          <h2 id="log" className="text-lg">
+            Bitácora de esta decisión
+          </h2>
+          {caseLog.length ? (
+            <div className="table-wrap">
+              <Table>
+                <TableCaption className="sr-only">
+                  Registros de esta decisión, del más reciente al más antiguo
+                </TableCaption>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">Cuándo</TableHead>
+                    <TableHead scope="col">Quién</TableHead>
+                    <TableHead scope="col">Etapa</TableHead>
+                    <TableHead scope="col">Qué</TableHead>
+                    <TableHead scope="col">Por qué</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {[...caseLog].reverse().map((e) => (
+                    <TableRow key={e.id}>
+                      <TableCell className="whitespace-nowrap tabular-nums">
+                        {formatWhen(e.when)}
+                      </TableCell>
+                      <TableCell>{roleById(e.role).name}</TableCell>
+                      <TableCell>
+                        {STAGES.find((s) => s.id === e.stage)?.label}
+                      </TableCell>
+                      <TableCell>{plainWords(e.what)}</TableCell>
+                      <TableCell>{plainWords(e.why)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </div>
+          ) : (
+            <p className="small muted max-w-[68ch]">
+              Todavía no hay registros. Cada decisión, intervención, medición y
+              aprendizaje queda anotado aquí (quién, qué, por qué, cuándo).
+            </p>
+          )}
+          <a className="small w-fit" href="#/bitacora">
+            Ver la bitácora completa, exportar o importar →
+          </a>
+        </section>
+  );
 }
 
 /* Phase header: what this phase is for, in one line. */
-function PhaseHead({
+export function PhaseHead({
   title,
   children,
 }: {
@@ -332,7 +299,7 @@ function PhaseHead({
 /* Three-step progress that always fits its width. Plain buttons with no
    background on active, hover or focus: active = filled circle + bold label,
    done = check, locked = muted with a lock and a one-line reason. */
-function Stepper({
+export function Stepper({
   loop,
   active,
   onStep,
@@ -732,62 +699,6 @@ function Evidence({
         </div>
       </Disclosure>
     </div>
-  );
-}
-
-function Field({
-  label,
-  required,
-  hint,
-  error,
-  htmlFor,
-  children,
-}: {
-  label: string;
-  required?: boolean;
-  hint?: ReactNode;
-  error?: string;
-  htmlFor?: string;
-  children: ReactNode;
-}) {
-  return (
-    <div className="grid min-w-0 gap-1.5">
-      <div className="flex flex-wrap items-baseline justify-between gap-x-3">
-        <Label htmlFor={htmlFor}>{label}</Label>
-        {required && (
-          <span className="text-xs text-muted-foreground">obligatorio</span>
-        )}
-      </div>
-      {children}
-      {error ? (
-        <p role="alert" className="small font-medium text-destructive">
-          {error}
-        </p>
-      ) : (
-        hint && <p className="small muted">{hint}</p>
-      )}
-    </div>
-  );
-}
-
-function RoleSelect({
-  value,
-  onChange,
-  label,
-}: {
-  value: RoleId;
-  onChange: (r: RoleId) => void;
-  label: string;
-}) {
-  return (
-    <Field label={label}>
-      <OptionSelect
-        ariaLabel={label}
-        value={value}
-        onChange={(v) => onChange(v as RoleId)}
-        options={ROLES.map((r) => ({ value: r.id, label: r.name }))}
-      />
-    </Field>
   );
 }
 
@@ -1248,12 +1159,18 @@ function MeasurePhase({
   );
 }
 
-function LearnSection({
+export function LearnSection({
   id,
   onRestart,
+  onClosed,
+  resultText,
 }: {
-  id: CaseId;
+  id: string;
   onRestart: () => void;
+  /** Called after the cycle is closed (discovery-based decisions report it to the server). */
+  onClosed?: (verdict: LearningVerdict, rationale: string, role: RoleId) => void;
+  /** Replaces the "measured result" sentence when there is no CSV comparison. */
+  resultText?: string;
 }) {
   const { loops, setStage, restart } = useLoop();
   const [viewRole] = useRole();
@@ -1290,13 +1207,14 @@ function LearnSection({
             why: why.trim(),
           },
         );
+        onClosed?.(verdict, why.trim(), role);
       }}
     >
       <PhaseHead title="¿Qué haces con la intervención?">
         Una que no funcionó también se registra: es aprendizaje operacional.
         {m
           ? ` Resultado medido: ${m.comparison.verdictLabel}.`
-          : " Aún no hay una medición guardada."}
+          : (resultText ?? " Aún no hay una medición guardada.")}
       </PhaseHead>
       <RadioChoices
         legend="Decisión sobre la intervención"

@@ -4,7 +4,6 @@
 import { useCallback, useSyncExternalStore } from "react";
 import { repository } from "../repo";
 import type { Comparison } from "../verify/compare";
-import type { CaseId } from "./cases";
 import type { RoleId } from "./roles";
 
 export type StageId =
@@ -39,12 +38,16 @@ export const LEARNING_LABEL: Record<LearningVerdict, string> = {
 export interface LoopState {
   decision?: {
     verdict: DecisionVerdict;
+    /** Discovery-based decisions: the (edited) decision text proposed by the agent. */
+    statement?: string;
     justification: string;
     role: RoleId;
     date: string;
   };
   intervention?: { procedure: string; owner: RoleId; from: string; to: string };
   measurement?: { comparison: Comparison; source: string; date: string };
+  /** Discovery-based decisions have no CSV comparison: a written measurement note instead. */
+  note?: { text: string; role: RoleId; date: string };
   learning?: {
     verdict: LearningVerdict;
     rationale: string;
@@ -54,7 +57,8 @@ export interface LoopState {
 }
 export interface LogEntry {
   id: string;
-  caseId: CaseId;
+  /** Built-in case id, or the id of a discovery ("disc-…") turned into a decision. */
+  caseId: string;
   stage: StageId;
   role: RoleId;
   what: string;
@@ -62,7 +66,7 @@ export interface LogEntry {
   when: string;
 }
 export interface LoopStore {
-  loops: Partial<Record<CaseId, LoopState>>;
+  loops: Partial<Record<string, LoopState>>;
   log: LogEntry[];
 }
 
@@ -147,7 +151,7 @@ export function useLoop() {
   }, []);
   const setStage = useCallback(
     <K extends keyof LoopState>(
-      caseId: CaseId,
+      caseId: string,
       key: K,
       value: LoopState[K],
       entry: Omit<LogEntry, "id" | "when" | "caseId">,
@@ -162,7 +166,7 @@ export function useLoop() {
   );
   /** Start a new round of the loop: keep the log, clear the stages. */
   const restart = useCallback(
-    (caseId: CaseId, role: RoleId, why: string) => {
+    (caseId: string, role: RoleId, why: string) => {
       const loops = { ...current.loops };
       delete loops[caseId];
       commit({
@@ -181,6 +185,12 @@ export function useLoop() {
     },
     [log],
   );
+  /** Log-only entry (no stage change), e.g. a dismissed discovery. */
+  const addLog = useCallback(
+    (caseId: string, entry: Omit<LogEntry, "id" | "when" | "caseId">) =>
+      commit({ loops: current.loops, log: [...current.log, log({ ...entry, caseId })] }),
+    [log],
+  );
   const replaceAll = useCallback((next: LoopStore) => commit(next), []);
   const clear = useCallback(() => commit(empty()), []);
   return {
@@ -188,6 +198,7 @@ export function useLoop() {
     log: store.log,
     setStage,
     restart,
+    addLog,
     replaceAll,
     clear,
   };

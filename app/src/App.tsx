@@ -15,12 +15,15 @@ const About = lazy(() => import("./pages/About"));
 const Actions = lazy(() => import("./pages/Actions"));
 const Comparator = lazy(() => import("./pages/Comparator"));
 const Decision = lazy(() => import("./pages/Decision"));
+const Discoveries = lazy(() => import("./pages/Discoveries"));
+const DiscoveryDecision = lazy(() => import("./pages/DiscoveryDecision"));
 import Home from "./pages/Home";
 const Logbook = lazy(() => import("./pages/Logbook"));
 const Method = lazy(() => import("./pages/Method"));
 const Reports = lazy(() => import("./pages/Reports"));
 const Simulator = lazy(() => import("./pages/Simulator"));
 const Verifier = lazy(() => import("./pages/Verifier"));
+import { caseById } from "./domain/cases";
 import { TAGLINE, TITLES } from "./lib/nav";
 import { useRoute } from "./lib/store";
 
@@ -31,7 +34,14 @@ function Page({ route }: { route: string[] }) {
       return <Home />;
     case "decision":
     case "caso":
-      return <Decision key={arg} id={arg ?? ""} />;
+      // A decision born from a discovery has its own id ("disc-…"), not a built-in case id.
+      return arg && !caseById(arg) ? (
+        <DiscoveryDecision key={arg} id={arg} />
+      ) : (
+        <Decision key={arg} id={arg ?? ""} />
+      );
+    case "descubrimientos":
+      return <Discoveries key={arg} id={arg} />;
     case "comparador":
       return <Comparator />;
     case "simulador":

@@ -5,7 +5,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Literal
 
-from pydantic import Field
+from pydantic import Field, SecretStr
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 API_ROOT = Path(__file__).resolve().parent.parent
@@ -14,6 +14,9 @@ DEFAULT_ALLOWED_DATASETS = "app-data.json,kpis_baseline.json,demo_loop.json"
 DEFAULT_CORS_ORIGINS = (
     "http://localhost:5173,http://127.0.0.1:5173,http://localhost:4173,http://127.0.0.1:4173"
 )
+
+# Verified in the OpenAI docs (models page: "Latest", price-performance balance, Responses API).
+DEFAULT_OPENAI_MODEL = "gpt-6.2-sol"
 
 # A DSN may carry a password either as a libpq keyword or inside a URL (user:pass@host).
 _PASSWORD_KEYWORD = re.compile(r"(^|\s)(password|passfile|sslpassword)\s*=", re.IGNORECASE)
@@ -45,6 +48,19 @@ class Settings(BaseSettings):
     refresh_min_interval_s: int = Field(default=60, ge=0)
     demo_cutoff: str = "2026-08-31"  # first day of the "new" period of the retrospective demo
 
+    # ---- discovery agent (see brecha/discovery). Off by default; live mode only. ----
+    openai_api_key: SecretStr = Field(default=SecretStr(""), repr=False)
+    openai_model: str = DEFAULT_OPENAI_MODEL
+    discovery_agent_enabled: bool = False
+    discovery_interval_minutes: int = Field(default=60, ge=1, le=1440)
+    discovery_max_tool_calls: int = Field(default=20, ge=1, le=100)
+    discovery_max_insights: int = Field(default=5, ge=1, le=20)
+    discovery_max_concurrent_runs: int = Field(default=1, ge=1, le=3)
+    discovery_auto_publish: bool = False
+    human_approval_required: bool = True
+    brecha_local_token: SecretStr = Field(default=SecretStr(""), repr=False)
+    discovery_var_dir: Path = API_ROOT / "var"
+
     cors_origins: str = DEFAULT_CORS_ORIGINS  # comma separated allow-list
     data_dir: Path = Field(default=API_ROOT / "data" / "datasets")
     dataset_allowlist: str = DEFAULT_ALLOWED_DATASETS
@@ -65,6 +81,20 @@ class Settings(BaseSettings):
     @property
     def is_live(self) -> bool:
         return self.source_mode == "live"
+
+    @property
+    def agent_active(self) -> bool:
+        """The agent exists only when enabled AND reading the live source."""
+        return self.is_live and self.discovery_agent_enabled
+
+    @property
+    def effective_model(self) -> str:
+        return self.openai_model.strip() or DEFAULT_OPENAI_MODEL
+
+    @property
+    def db_path(self) -> Path:
+        d = self.discovery_var_dir
+        return (d if d.is_absolute() else API_ROOT / d).resolve() / "brecha-agent.db"
 
     @property
     def cors_origin_list(self) -> list[str]:

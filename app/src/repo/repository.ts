@@ -7,11 +7,14 @@
    (metric, periods, n, clusters, effect, CI, checks, verdict) is stored, inside
    `LoopState.measurement`. */
 import type { Action } from "../domain/actions";
+import type { DiscoveryStore } from "../domain/discoveries";
 import type { LoopStore } from "../domain/loop";
 
 export interface Collections {
   actions: Action[];
   loop: LoopStore;
+  /** Local verdicts on the agent's discoveries (accepted / dismissed / learned). */
+  discoveries: DiscoveryStore;
 }
 export type Collection = keyof Collections;
 

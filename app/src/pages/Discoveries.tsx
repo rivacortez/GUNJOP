@@ -1,0 +1,1026 @@
+/* Descubrimientos: a feed of findings published by the background agent (live backend
+   only). The human reads each one, approves it into a decision, asks for changes or
+   more evidence, or dismisses it, always with a written reason. This is a feed, not a chat.
+   Without the live API the page says so in one line and shows nothing else. */
+import { Sparkles } from "lucide-react";
+import { useEffect, useId, useState, type ReactNode } from "react";
+import { Button } from "@/components/ui/button";
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb";
+import { Input } from "@/components/ui/input";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { Textarea } from "@/components/ui/textarea";
+import {
+  Certainty as CertaintyMark,
+  Disclosure,
+  EmptyState,
+  PageHead,
+  Panel,
+  Segmented,
+  Severity,
+  Status,
+  Tile,
+} from "../components/brecha";
+import { Field, RoleSelect } from "../components/form";
+import { SourceBadge } from "../components/SourceBadge";
+import {
+  canWrite,
+  loadDossier,
+  loadPayload,
+  loadRun,
+  refreshDiscoveries,
+  sendFeedback,
+  startRun,
+  useRefreshWhile,
+} from "../data/discoveriesFeed";
+import { ApiError } from "../data/remote";
+import { caseById } from "../domain/cases";
+import {
+  CERTAINTY_LEVEL,
+  NOVELTY_LABEL,
+  NO_FINDINGS_TEXT,
+  ORIGIN_LABEL,
+  SEVERITY_LEVEL,
+  SUPPORT_LABEL,
+  agentLogWhat,
+  feedbackBody,
+  formatImpact,
+  formatValue,
+  knownCaseId,
+  runIsDone,
+  runSummaryLine,
+  statusLine,
+  statusOf,
+  textNotes,
+  writeErrorMessage,
+  type Discovery,
+  type Gate,
+  type FeedStatus,
+  type Revision,
+} from "../domain/discoveries";
+import {
+  useDiscoveryRecords,
+  useDiscoveryView,
+} from "../domain/discoveryStore";
+import { useLoop } from "../domain/loop";
+import { roleById, type RoleId } from "../domain/roles";
+import { fmtDate } from "../lib/format";
+import { fmtRange } from "../lib/range";
+import { useRole } from "../lib/store";
+
+const UNAVAILABLE =
+  "El agente de descubrimientos corre con el backend en vivo.";
+const REFORMULATING = "El agente está reformulando la propuesta";
+const MIN_REASON = 10;
+
+export default function Discoveries({ id }: { id?: string }) {
+  return id ? <Detail id={id} /> : <Feed />;
+}
+
+/* ---------- shared bits ---------- */
+
+function useDefaultRole(): [RoleId, (r: RoleId) => void] {
+  const [viewRole] = useRole();
+  return useState<RoleId>(viewRole === "todos" ? "gerente" : viewRole);
+}
+
+function Marks({ d }: { d: Discovery }) {
+  const notes = textNotes(d);
+  return (
+    <div className="row gap-x-4 gap-y-1.5">
+      <Severity level={SEVERITY_LEVEL[d.priority]} />
+      <CertaintyMark level={CERTAINTY_LEVEL[d.certainty]} />
+      <span className="small muted">{ORIGIN_LABEL[d.origin]}</span>
+      {d.novelty !== "nuevo" && (
+        <span className="small muted">
+          {NOVELTY_LABEL[d.novelty]} · rev {d.revision}
+        </span>
+      )}
+      {notes.map((n) => (
+        <span key={n} className="small muted">
+          {n}
+        </span>
+      ))}
+    </div>
+  );
+}
+
+/* ---------- feed ---------- */
+
+type Tab = FeedStatus;
+const TAB_LABEL: Record<Tab, string> = {
+  new: "Nuevos",
+  review: "En revisión",
+  approved: "Aprobados",
+  dismissed: "Descartados",
+};
+const EMPTY_TAB: Record<Tab, string> = {
+  new: "No hay descubrimientos nuevos.",
+  review: "Nada está en revisión.",
+  approved: "Todavía no has aprobado ninguno.",
+  dismissed: "Todavía no has descartado ninguno.",
+};
+
+function Feed() {
+  const view = useDiscoveryView(true);
+  const { feed, items, counts } = view;
+  const [tab, setTab] = useState<Tab>("new");
+  const [now] = useState(() => Date.now());
+  const shown = items.filter((d) => view.statusOf(d) === tab);
+  const status = feed.status;
+  useRefreshWhile(feed.phase === "ready" && counts.review > 0);
+  return (
+    <div className="grid gap-6">
+      <PageHead
+        eyebrow="Descubrimientos"
+        title="Lo que el agente encontró en tus datos"
+        lede="Un agente revisa tus datos en segundo plano y te muestra lo que no estás viendo. Tú decides."
+      >
+        {feed.phase === "ready" && status && (
+          <p className="small muted">{statusLine(status, now)}</p>
+        )}
+      </PageHead>
+
+      {feed.phase === "loading" && (
+        <p role="status" className="small muted">
+          Consultando al agente…
+        </p>
+      )}
+
+      {(feed.phase === "unavailable" || feed.phase === "error") && (
+        <div className="grid justify-items-start gap-3">
+          <EmptyState title={UNAVAILABLE} />
+          <div className="row">
+            <SourceBadge />
+            {feed.phase === "error" && (
+              <Button
+                variant="outline"
+                size="sm"
+                onClick={() => void refreshDiscoveries()}
+              >
+                Reintentar
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {feed.phase === "ready" && (
+        <>
+          <RunControl />
+          <Segmented<Tab>
+            ariaLabel="Estado de los descubrimientos"
+            value={tab}
+            onChange={setTab}
+            options={(Object.keys(TAB_LABEL) as Tab[]).map((t) => ({
+              value: t,
+              label: `${TAB_LABEL[t]} (${counts[t]})`,
+            }))}
+          />
+          {shown.length === 0 ? (
+            <EmptyState
+              title={
+                tab === "new" && status?.state === "no_findings"
+                  ? NO_FINDINGS_TEXT
+                  : EMPTY_TAB[tab]
+              }
+            />
+          ) : (
+            <ul className="m-0 grid list-none divide-y border-y p-0">
+              {shown.map((d) => (
+                <Row key={d.id} d={d} status={tab} />
+              ))}
+            </ul>
+          )}
+        </>
+      )}
+    </div>
+  );
+}
+
+function Row({ d, status }: { d: Discovery; status: Tab }) {
+  const known = knownCaseId(d, (c) => !!caseById(c));
+  return (
+    <li className="relative grid gap-1.5 py-4">
+      <a
+        href={`#/descubrimientos/${d.id}`}
+        className="max-w-[70ch] font-medium text-foreground no-underline after:absolute after:inset-0 hover:underline"
+      >
+        {d.question}
+      </a>
+      <p className="max-w-[78ch] text-sm text-muted-foreground">{d.summary}</p>
+      <div className="row gap-x-5 gap-y-1.5">
+        <span className="text-sm font-semibold tabular-nums">
+          {formatImpact(d.impact)}
+        </span>
+        <Marks d={d} />
+      </div>
+      {(known || status === "review") && (
+        <div className="row small relative z-10">
+          {status === "review" && (
+            <Status tone="neutral">{REFORMULATING}</Status>
+          )}
+          {known && (
+            <a href={`#/decision/${known}`}>
+              Ya en tus decisiones: {caseById(known)?.title ?? known} →
+            </a>
+          )}
+        </div>
+      )}
+    </li>
+  );
+}
+
+/* "Analizar periodo": asks the server for a run and follows it while the page is open. */
+function RunControl() {
+  const [open, setOpen] = useState(false);
+  const [from, setFrom] = useState("");
+  const [to, setTo] = useState("");
+  const [runId, setRunId] = useState<string | null>(null);
+  const [text, setText] = useState("");
+  const [error, setError] = useState("");
+  /** Set when the server said this data version was already analysed. */
+  const [skipped, setSkipped] = useState(false);
+  const fromId = useId();
+  const toId = useId();
+
+  useEffect(() => {
+    if (!runId) return;
+    let alive = true;
+    const tick = async () => {
+      try {
+        const r = await loadRun(runId);
+        if (!alive) return;
+        if (runIsDone(r.state)) {
+          setRunId(null);
+          const summary = r.summary ? runSummaryLine(r.summary) : "";
+          setText(
+            r.state === "failed"
+              ? `El análisis falló${r.message ? `: ${r.message}` : "."}`
+              : summary ||
+                  (r.state === "no_findings" ? NO_FINDINGS_TEXT : "Análisis terminado."),
+          );
+          void refreshDiscoveries();
+        } else {
+          setText("Analizando el periodo…");
+        }
+      } catch {
+        if (alive)
+          setText("No se pudo consultar el análisis; sigue en el servidor.");
+      }
+    };
+    void tick();
+    const t = setInterval(() => void tick(), 3000);
+    return () => {
+      alive = false;
+      clearInterval(t);
+    };
+  }, [runId]);
+
+  const launch = (force: boolean) => {
+    setError("");
+    setText("");
+    setSkipped(false);
+    startRun({ from: from || undefined, to: to || undefined, force })
+      .then((r) => {
+        setOpen(false);
+        if (r.skipped) {
+          setSkipped(true);
+          // The server's own text mentions its `force` flag; say it in plain words instead.
+          setText("Esta versión de los datos ya fue analizada.");
+        } else {
+          setRunId(r.run_id);
+          setText("Análisis iniciado…");
+        }
+      })
+      .catch((err: unknown) =>
+        setError(
+          err instanceof ApiError
+            ? writeErrorMessage(err.status, err.detail)
+            : err instanceof Error
+              ? err.message
+              : "No se pudo iniciar el análisis.",
+        ),
+      );
+  };
+
+  if (!canWrite()) return null;
+  return (
+    <section aria-label="Analizar un periodo" className="grid gap-3">
+      <div className="row">
+        <Button
+          variant="outline"
+          type="button"
+          aria-expanded={open}
+          disabled={!!runId}
+          onClick={() => setOpen((o) => !o)}
+        >
+          <Sparkles aria-hidden="true" />
+          Analizar periodo
+        </Button>
+        {text && (
+          <span role="status" className="small">
+            {text}
+          </span>
+        )}
+        {skipped && (
+          <Button
+            variant="outline"
+            size="sm"
+            type="button"
+            onClick={() => launch(true)}
+          >
+            Analizar de nuevo
+          </Button>
+        )}
+      </div>
+      {error && !open && (
+        <p role="alert" className="small font-medium text-destructive">
+          {error}
+        </p>
+      )}
+      {open && (
+        <form
+          className="grid max-w-xl gap-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            launch(false);
+          }}
+        >
+          <div className="action-meta">
+            <Field label="Desde (opcional)" htmlFor={fromId}>
+              <Input
+                id={fromId}
+                type="date"
+                value={from}
+                onChange={(e) => setFrom(e.target.value)}
+              />
+            </Field>
+            <Field label="Hasta (opcional)" htmlFor={toId}>
+              <Input
+                id={toId}
+                type="date"
+                value={to}
+                onChange={(e) => setTo(e.target.value)}
+              />
+            </Field>
+          </div>
+          {error && (
+            <p role="alert" className="small font-medium text-destructive">
+              {error}
+            </p>
+          )}
+          <div className="row">
+            <Button type="submit">Iniciar análisis</Button>
+            <span className="small muted">
+              Sin fechas, el agente usa el periodo por defecto.
+            </span>
+          </div>
+        </form>
+      )}
+      {(open || runId) && (
+        <p className="small muted">
+          El análisis sigue en el servidor aunque cierres esta página.
+        </p>
+      )}
+    </section>
+  );
+}
+
+/* ---------- detail (the dossier) ---------- */
+
+function Detail({ id }: { id: string }) {
+  const view = useDiscoveryView(true);
+  const { store } = view;
+  const [dossier, setDossier] = useState<{
+    discovery: Discovery;
+    revisions: Revision[];
+  } | null>(null);
+  const live = view.feed.phase === "ready";
+  useRefreshWhile(live && view.counts.review > 0);
+
+  useEffect(() => {
+    let alive = true;
+    if (view.feed.phase === "ready")
+      void loadDossier(id).then((r) => alive && setDossier(r));
+    return () => {
+      alive = false;
+    };
+  }, [id, view.feed.phase, view.feed.items]);
+
+  const fromFeed = view.items.find((d) => d.id === id);
+  const d = dossier?.discovery ?? fromFeed ?? store.records[id]?.discovery;
+
+  const back = (
+    <Breadcrumb className="no-print">
+      <BreadcrumbList>
+        <BreadcrumbItem>
+          <BreadcrumbLink href="#/">Inicio</BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem>
+          {d ? (
+            <BreadcrumbLink href="#/descubrimientos">
+              Descubrimientos
+            </BreadcrumbLink>
+          ) : (
+            <BreadcrumbPage>Descubrimientos</BreadcrumbPage>
+          )}
+        </BreadcrumbItem>
+      </BreadcrumbList>
+    </Breadcrumb>
+  );
+
+  if (!d) {
+    return (
+      <>
+        {back}
+        {view.feed.phase === "loading" ? (
+          <p role="status" className="small muted">
+            Consultando al agente…
+          </p>
+        ) : view.feed.phase === "ready" ? (
+          <EmptyState title="No encontramos este descubrimiento.">
+            <a href="#/descubrimientos">Ver todos los descubrimientos →</a>
+          </EmptyState>
+        ) : (
+          <EmptyState title={UNAVAILABLE} />
+        )}
+      </>
+    );
+  }
+
+  const status = statusOf(d, store);
+  const known = knownCaseId(d, (c) => !!caseById(c));
+  return (
+    <>
+      {back}
+      <header className="page-head">
+        <h1 className="max-w-[28ch] sm:max-w-[40ch]">{d.question}</h1>
+        <Marks d={d} />
+        <p className="lede">{d.summary}</p>
+      </header>
+
+      {d.why_it_matters && (
+        <section aria-labelledby="why" className="grid max-w-[78ch] gap-1">
+          <h2 id="why" className="eyebrow">
+            Por qué importa
+          </h2>
+          <p>{d.why_it_matters}</p>
+        </section>
+      )}
+
+      <section aria-label="Cifras clave" className="grid gap-3">
+        <div className="tiles">
+          <Tile
+            k={d.impact.label || "Impacto estimado"}
+            v={formatImpact(d.impact)}
+          />
+          {d.figures.slice(0, 2).map((f) => (
+            <Tile
+              key={f.label}
+              k={f.label}
+              v={formatValue(f.value, f.unit)}
+              d={f.note ?? undefined}
+            />
+          ))}
+        </div>
+        {known && (
+          <a className="small w-fit" href={`#/decision/${known}`}>
+            Ya en tus decisiones: {caseById(known)?.title ?? known} →
+          </a>
+        )}
+      </section>
+
+      <Panel className="border-l-4 border-l-primary" aria-labelledby="rec">
+        <h2 className="eyebrow" id="rec">
+          Decisión recomendada
+        </h2>
+        <p className="rec-title">{d.recommended_decision}</p>
+        {d.owner_suggested && (
+          <p className="small muted">
+            Responsable sugerido: {d.owner_suggested}
+          </p>
+        )}
+      </Panel>
+
+      <Disclosure title="Ver expediente de evidencia">
+        <Dossier d={d} revisions={dossier?.revisions ?? []} live={live} />
+      </Disclosure>
+
+      <Actions d={d} status={status} />
+    </>
+  );
+}
+
+function Dl({ rows }: { rows: [string, ReactNode][] }) {
+  return (
+    <dl className="qa">
+      {rows
+        .filter(([, v]) => v !== null && v !== "" && v !== undefined)
+        .map(([k, v]) => (
+          <div key={k} className="contents">
+            <dt>{k}</dt>
+            <dd>{v}</dd>
+          </div>
+        ))}
+    </dl>
+  );
+}
+
+const AUTHOR_LABEL: Record<string, string> = {
+  agent: "agente",
+  followup: "agente (a tu solicitud)",
+  human: "persona",
+};
+
+const CHECK_LABEL: Record<string, string> = {
+  existence: "Existencia",
+  magnitude: "Magnitud",
+  consistency: "Consistencia",
+  contradiction: "Sin contradicciones",
+  reproducibility: "Reproducibilidad",
+  actionability: "Accionable",
+  novelty: "Novedad",
+  multiple_comparisons: "Comparaciones múltiples",
+};
+
+/* Evidence Gate: every named check with its result and detail. All-pass collapses to one line. */
+function GateChecklist({ gate }: { gate: Gate }) {
+  const ok = gate.checks.filter((c) => c.passed).length;
+  const list = (
+    <ul className="m-0 grid list-none gap-1.5 p-0 text-sm">
+      {gate.checks.map((c) => (
+        <li key={c.name} className="flex gap-2">
+          <span aria-hidden="true">{c.passed ? "✓" : "✗"}</span>
+          <span>
+            <span className="font-medium">
+              {CHECK_LABEL[c.name] ?? c.name}
+            </span>
+            <span className="sr-only">
+              {c.passed ? ": cumple" : ": no cumple"}
+            </span>
+            {c.detail && (
+              <span className="text-muted-foreground"> · {c.detail}</span>
+            )}
+          </span>
+        </li>
+      ))}
+    </ul>
+  );
+  return (
+    <div className="grid gap-2">
+      <h3>Compuerta de evidencia</h3>
+      <p className="small">
+        {gate.passed ? "✓" : "✗"} {ok} de {gate.checks.length} comprobaciones
+        {gate.passed ? "" : "; falló la compuerta"}
+      </p>
+      {list}
+    </div>
+  );
+}
+
+const NUMERIC = /^[-−+]?[\d.,\s]+(%|[a-zA-Z/]{0,8})?$/;
+
+function Dossier({
+  d,
+  revisions,
+  live,
+}: {
+  d: Discovery;
+  revisions: Revision[];
+  live: boolean;
+}) {
+  const e = d.evidence;
+  const history: Revision[] = revisions.length
+    ? revisions
+    : [
+        {
+          revision: d.revision,
+          at: d.created_at,
+          author: "agent",
+          text_source: d.text_source,
+          summary: "",
+          recommended_decision: "",
+          gate: null,
+        },
+      ];
+  const gate = history.find((r) => r.revision === d.revision)?.gate ?? null;
+  return (
+    <div className="grid gap-6">
+      <Dl
+        rows={[
+          ["Hipótesis", d.hypothesis],
+          ["Método", e.method],
+          ["Observaciones (n)", e.n === null ? "" : formatValue(e.n, "")],
+          ["Clústeres", e.clusters === null ? "" : formatValue(e.clusters, "")],
+          ["Semilla", e.seed === null ? "" : String(e.seed)],
+          ["Periodo", e.period ? fmtRange(e.period.from, e.period.to) : ""],
+          ["Nivel de respaldo", SUPPORT_LABEL[d.support_level]],
+          ["Cómo verificarlo", d.verification_method],
+          ["Novedad", NOVELTY_LABEL[d.novelty]],
+          [
+            "Limitaciones",
+            d.limitations.length > 1 ? (
+              <ul className="plain m-0">
+                {d.limitations.map((l) => (
+                  <li key={l}>{l}</li>
+                ))}
+              </ul>
+            ) : (
+              (d.limitations[0] ?? "")
+            ),
+          ],
+          [
+            "Resultados",
+            d.result_ids.length ? (
+              <span className="break-words">
+                {d.result_ids.map((r, i) => (
+                  <span key={r}>
+                    {i > 0 && ", "}
+                    <code>{r}</code>
+                  </span>
+                ))}
+              </span>
+            ) : (
+              ""
+            ),
+          ],
+        ]}
+      />
+
+      {d.alternatives.length > 0 && (
+        <div className="grid gap-2">
+          <h3>Alternativas evaluadas</h3>
+          <ul className="plain">
+            {d.alternatives.map((a) => (
+              <li key={a}>{a}</li>
+            ))}
+          </ul>
+        </div>
+      )}
+
+      {e.table && (
+        <div className="table-wrap">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                {e.table.columns.map((c, i) => (
+                  <TableHead
+                    key={c}
+                    scope="col"
+                    className={i > 0 ? "text-right" : undefined}
+                  >
+                    {c}
+                  </TableHead>
+                ))}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {e.table.rows.map((r, ri) => (
+                <TableRow key={ri}>
+                  {r.map((cell, ci) => (
+                    <TableCell
+                      key={ci}
+                      className={
+                        ci > 0 && NUMERIC.test(cell)
+                          ? "text-right tabular-nums"
+                          : undefined
+                      }
+                    >
+                      {cell}
+                    </TableCell>
+                  ))}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </div>
+      )}
+
+      {gate && <GateChecklist gate={gate} />}
+
+      <Payload id={d.id} live={live} />
+
+      <div className="grid gap-2">
+        <h3>Historial de revisiones</h3>
+        <ol className="m-0 grid list-none gap-3 border-l p-0 pl-4">
+          {history.map((r) => (
+            <li key={r.revision} className="grid gap-0.5 text-sm">
+              <span className="font-medium">
+                Revisión {r.revision}
+                {r.revision === d.revision ? " (actual)" : ""}
+                <span className="font-normal text-muted-foreground">
+                  {" "}
+                  · {AUTHOR_LABEL[r.author] ?? r.author}
+                  {r.at && ` · ${fmtDate(r.at)}`}
+                  {r.gate && !r.gate.passed && " · no pasó la compuerta"}
+                </span>
+              </span>
+              {r.summary && (
+                <span className="text-muted-foreground">{r.summary}</span>
+              )}
+              {r.recommended_decision &&
+                r.recommended_decision !== d.recommended_decision && (
+                  <span className="text-muted-foreground">
+                    Decisión propuesta: {r.recommended_decision}
+                  </span>
+                )}
+            </li>
+          ))}
+        </ol>
+      </div>
+    </div>
+  );
+}
+
+function Payload({ id, live }: { id: string; live: boolean }) {
+  const [state, setState] = useState<
+    | { s: "idle" }
+    | { s: "loading" }
+    | { s: "ok"; text: string }
+    | { s: "none"; msg: string }
+  >({ s: "idle" });
+  if (!live) return null;
+  const load = () => {
+    setState({ s: "loading" });
+    loadPayload(id)
+      .then((p) => setState({ s: "ok", text: JSON.stringify(p, null, 2) }))
+      .catch((e: unknown) =>
+        setState({
+          s: "none",
+          msg:
+            e instanceof ApiError && e.status === 404
+              ? "No se envió nada al modelo: el texto salió de la plantilla."
+              : "No se pudo leer lo enviado al modelo.",
+        }),
+      );
+  };
+  return (
+    <div className="grid gap-2">
+      {state.s !== "ok" && (
+        <Button
+          variant="outline"
+          size="sm"
+          className="w-fit"
+          disabled={state.s === "loading"}
+          onClick={load}
+        >
+          Ver lo que se envió al modelo
+        </Button>
+      )}
+      {state.s === "none" && <p className="small muted">{state.msg}</p>}
+      {state.s === "ok" && (
+        <>
+          <h3>Lo que se envió al modelo</h3>
+          <pre className="m-0 whitespace-pre-wrap break-words rounded-md border bg-muted p-3 text-xs">
+            {state.text}
+          </pre>
+        </>
+      )}
+    </div>
+  );
+}
+
+/* ---------- actions: four human verdicts, each with a written reason ---------- */
+
+type Mode = "modify" | "evidence" | "dismiss";
+const MODE = {
+  modify: {
+    button: "Pedir cambios",
+    submit: "Enviar cambios",
+    verdict: "modify",
+    action: "modification_requested",
+    outcome: "con cambios solicitados",
+    stage: "descubrimiento",
+    label: "¿Qué debe cambiar?",
+  },
+  evidence: {
+    button: "Pedir más evidencia",
+    submit: "Pedir evidencia",
+    verdict: "request_evidence",
+    action: "evidence_requested",
+    outcome: "con más evidencia solicitada",
+    stage: "descubrimiento",
+    label: "¿Qué evidencia falta?",
+  },
+  dismiss: {
+    button: "Descartar",
+    submit: "Descartar descubrimiento",
+    verdict: "dismiss",
+    action: "dismissed",
+    outcome: "descartada",
+    stage: "aprendizaje",
+    label: "¿Por qué lo descartas?",
+  },
+} as const;
+
+function Actions({ d, status }: { d: Discovery; status: FeedStatus }) {
+  const { store, act } = useDiscoveryRecords();
+  const { addLog } = useLoop();
+  const [viewRole] = useRole();
+  const [mode, setMode] = useState<Mode | null>(null);
+  /** One line when the server did not take the verdict (the local record is kept). */
+  const [syncMsg, setSyncMsg] = useState("");
+  const rec = store.records[d.id];
+  const note = syncMsg ? (
+    <p role="alert" className="small font-medium text-destructive">
+      {syncMsg}
+    </p>
+  ) : null;
+
+  if (status === "review")
+    return (
+      <section aria-label="Estado" className="grid gap-1">
+        <Status tone="neutral">{REFORMULATING}</Status>
+        {note}
+        {rec?.reason && (
+          <p className="small muted max-w-[78ch]">Tu solicitud: {rec.reason}</p>
+        )}
+      </section>
+    );
+  if (status === "approved")
+    return (
+      <section aria-label="Estado" className="grid gap-1">
+        <p className="text-sm">
+          Aprobada
+          {rec ? ` por ${roleById(rec.role as RoleId).name}` : ""}.{" "}
+          <a href={`#/decision/${d.id}`}>Abrir la decisión →</a>
+        </p>
+        {rec?.learned && (
+          <p className="small muted">
+            Aprendizaje cerrado: {rec.learned.outcome}.
+          </p>
+        )}
+      </section>
+    );
+  if (status === "dismissed")
+    return (
+      <section aria-label="Estado" className="grid gap-1">
+        <p className="text-sm">Descartado.</p>
+        {note}
+        {rec?.reason && (
+          <p className="small muted max-w-[78ch]">Motivo: {rec.reason}</p>
+        )}
+      </section>
+    );
+
+  const role: RoleId = viewRole === "todos" ? "gerente" : viewRole;
+  return (
+    <section
+      aria-label="Tu decisión sobre este descubrimiento"
+      className="grid gap-4"
+    >
+      <div className="row">
+        <Button
+          type="button"
+          onClick={() => {
+            act(d, "approved", role);
+            window.location.hash = `#/decision/${d.id}`;
+          }}
+        >
+          Aprobar propuesta
+        </Button>
+        {(Object.keys(MODE) as Mode[]).map((m) => (
+          <Button
+            key={m}
+            type="button"
+            variant="outline"
+            aria-expanded={mode === m}
+            onClick={() => setMode(mode === m ? null : m)}
+          >
+            {MODE[m].button}
+          </Button>
+        ))}
+      </div>
+      <p className="small muted">
+        Al aprobar, la propuesta pasa a Decidir para que la revises y la
+        registres tú.
+      </p>
+      {mode && (
+        <ReasonForm
+          key={mode}
+          d={d}
+          mode={mode}
+          onDone={(roleId, reason, edited) => {
+            const m = MODE[mode];
+            act(d, m.action, roleId, { reason, editedProposal: edited });
+            void sendFeedback(
+              d.id,
+              feedbackBody(m.verdict, reason, roleId, {
+                edited_proposal: edited,
+              }),
+            ).then((msg) => setSyncMsg(msg ?? ""));
+            addLog(d.id, {
+              stage: m.stage,
+              role: roleId,
+              what: agentLogWhat(d.revision, m.outcome, roleById(roleId).name),
+              why: reason,
+            });
+            setMode(null);
+          }}
+        />
+      )}
+    </section>
+  );
+}
+
+function ReasonForm({
+  d,
+  mode,
+  onDone,
+}: {
+  d: Discovery;
+  mode: Mode;
+  onDone: (role: RoleId, reason: string, edited?: string) => void;
+}) {
+  const m = MODE[mode];
+  const [role, setRole] = useDefaultRole();
+  const [reason, setReason] = useState("");
+  const [proposal, setProposal] = useState(d.recommended_decision);
+  const [error, setError] = useState("");
+  const reasonId = useId();
+  const proposalId = useId();
+  return (
+    <form
+      className="grid max-w-2xl gap-4 border-t pt-4"
+      onSubmit={(e) => {
+        e.preventDefault();
+        if (reason.trim().length < MIN_REASON) {
+          setError(`Escribe un motivo (al menos ${MIN_REASON} caracteres).`);
+          return;
+        }
+        // The server requires the edited proposal on "modify" (even if unchanged).
+        if (mode === "modify" && !proposal.trim()) {
+          setError("Escribe cómo debería quedar la propuesta.");
+          return;
+        }
+        onDone(role, reason.trim(), mode === "modify" ? proposal : undefined);
+      }}
+    >
+      <Field
+        label={m.label}
+        required
+        htmlFor={reasonId}
+        error={error}
+        hint={
+          <span className="tabular-nums">
+            {reason.trim().length} de {MIN_REASON} caracteres como mínimo
+          </span>
+        }
+      >
+        <Textarea
+          id={reasonId}
+          rows={2}
+          className="min-h-16"
+          value={reason}
+          onChange={(e) => {
+            setReason(e.target.value);
+            if (error) setError("");
+          }}
+          aria-invalid={error ? true : undefined}
+        />
+      </Field>
+      {mode === "modify" && (
+        <Field
+          label="Propuesta con tus cambios"
+          required
+          htmlFor={proposalId}
+          hint="Parte de la propuesta del agente; edítala para decirle cómo debería quedar."
+        >
+          <Textarea
+            id={proposalId}
+            rows={3}
+            value={proposal}
+            onChange={(e) => setProposal(e.target.value)}
+          />
+        </Field>
+      )}
+      <div className="action-meta">
+        <RoleSelect
+          value={role}
+          onChange={setRole}
+          label="Quién lo pide (rol)"
+        />
+      </div>
+      <div>
+        <Button type="submit" variant="outline">
+          {m.submit}
+        </Button>
+      </div>
+    </form>
+  );
+}
