@@ -6,24 +6,7 @@ requires-python = ">=3.12"
 [tool.ruff]
 line-length = 100
 target-version = "py312"
-# Files of the retired write API. They are not imported by anything and are pending deletion
-# (the deletion was blocked in the build session); they are excluded from the checks until then.
-extend-exclude = [
-    ".venv",
-    "brecha/models.py",
-    "brecha/db.py",
-    "brecha/deps.py",
-    "brecha/migrate.py",
-    "brecha/seed.py",
-    "brecha/routers/actions.py",
-    "brecha/routers/admin.py",
-    "brecha/routers/decision_log.py",
-    "brecha/routers/decisions.py",
-    "brecha/routers/interventions.py",
-    "brecha/routers/learning.py",
-    "brecha/routers/verifications.py",
-    "migrations",
-]
+extend-exclude = [".venv"]
 
 [tool.ruff.lint]
 select = ["E", "F", "I", "UP", "B", "S", "C4", "SIM"]
@@ -38,16 +21,7 @@ ignore = ["B008"]
 python_version = "3.12"
 strict = true
 plugins = ["pydantic.mypy"]
-exclude = [
-    "^\\.venv/",
-    "^brecha/(models|db|deps|migrate|seed)\\.py$",
-    "^brecha/routers/(actions|admin|decision_log|decisions|interventions|learning|verifications)\\.py$",
-    "^migrations/",
-]
-
-[[tool.mypy.overrides]]
-module = ["alembic.*"]
-ignore_missing_imports = true
+exclude = ["^\\.venv/"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]
