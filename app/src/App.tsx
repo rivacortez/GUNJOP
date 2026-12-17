@@ -113,7 +113,7 @@ export default function App() {
           <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
             <AppNav current={current} />
           </div>
-          <div className="grid gap-3 border-t p-3">
+          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">
             <RoleSelect />
             <SourceBadge className="block px-1" />
           </div>

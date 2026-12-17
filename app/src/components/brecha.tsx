@@ -147,10 +147,10 @@ export function Status({
   children: ReactNode;
 }) {
   return (
-    <span className="inline-flex items-center gap-1.5 text-[13px] text-foreground">
+    <span className="inline-flex items-start gap-1.5 text-[13px] leading-[18px] text-foreground">
       <span
         aria-hidden="true"
-        className={cn("size-2 shrink-0 rounded-full", DOT[tone])}
+        className={cn("mt-[5px] size-2 shrink-0 rounded-full", DOT[tone])}
       />
       {children}
     </span>
