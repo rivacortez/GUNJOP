@@ -418,7 +418,11 @@ const fixed = (v: number, d: number): string =>
     Value and bounds share the same number of decimals so they read as one scale. */
 export function formatImpact(i: Discovery["impact"]): string {
   const hasCi = i.ci_low !== null && i.ci_high !== null;
-  const d = Math.max(decimalsOf(i.value), hasCi ? decimalsOf(i.ci_low!) : 0, hasCi ? decimalsOf(i.ci_high!) : 0);
+  // Trips and tonnes are counts: never show fractions of them.
+  const whole = i.unit === "viajes" || i.unit === "t/mes";
+  const d = whole
+    ? 0
+    : Math.max(decimalsOf(i.value), hasCi ? decimalsOf(i.ci_low!) : 0, hasCi ? decimalsOf(i.ci_high!) : 0);
   const unit = i.unit ? (i.unit === "%" ? " %" : ` ${i.unit}`) : "";
   const base = `≈ ${fixed(i.value, d)}${unit}`;
   return hasCi ? `${base}, rango ${fixed(i.ci_low!, d)}–${fixed(i.ci_high!, d)}` : base;

@@ -172,7 +172,7 @@ Un agente en segundo plano, **solo en modo live y en tu máquina**, revisa los d
 | Aprobado, pasa a Decidir → Ejecutar → Medir; el éxito se registra solo si el verificador dice «mejora»   | Inventar cifras ni escribir SQL                                                           |
 | Envía a OpenAI solo resultados agregados, auditables en la UI                                            | Enviar filas, nombres de operadores, GPS o credenciales; escribir en la base de la fuente |
 
-**No se ha ejecutado aún una corrida real con OpenAI**; queda pendiente una prueba en vivo supervisada. Detalle: [docs/agente.md](docs/agente.md).
+**Probado en vivo el 17 dic 2026** con `gpt-6.2-sol` sobre la base del reto: el modelo aceptó las herramientas estrictas, publicó 4 descubrimientos redactados por IA con todas sus cifras verificadas y lo enviado a OpenAI no contenía nombres de operadores ni coordenadas. Detalle: [docs/agente.md](docs/agente.md).
 
 ## 6. Arquitectura
 
@@ -282,7 +282,7 @@ Usé Claude Code durante todo el reto (y, dentro del producto, el agente opciona
 - Operadores y exceso de velocidad: no concluyentes.
 - El resultado retrospectivo (relevo 21.34 → 26.32 min) **no** es validación independiente de la herramienta.
 - El registro como carga objetivo es un supuesto; mineral/estéril se clasifica por nombre de destino.
-- El agente de descubrimientos no se ha ejecutado aún con OpenAI real (prueba en vivo supervisada pendiente) y no corre en el despliegue público.
+- El agente de descubrimientos se probó en vivo una vez (17 dic 2026), pero no corre en el despliegue público: necesita el túnel a la base, que solo existe en la máquina del autor.
 - No hay prueba con usuarios reales: [docs/usability-test.md](docs/usability-test.md) es un protocolo más una autoevaluación heurística.
 
 **Próximos pasos**

@@ -40,7 +40,7 @@ Usé Claude Code durante todo el reto. Yo definí el alcance y revisé cada camb
 
 **Garantías de diseño.** El modelo no escribe SQL ni produce cifras: todo número sale de herramientas Python y un Evidence Gate determinístico decide qué se muestra. Un humano aprueba, y el éxito se registra solo si el verificador existente dice «mejora».
 
-**Sin verificar todavía.** No se ha ejecutado una corrida real con OpenAI; queda una prueba en vivo supervisada. Las notas humanas son texto libre y viajan al modelo: no deben contener nombres de personas.
+**Prueba en vivo (17 dic 2026).** `gpt-6.2-sol` aceptó las herramientas estrictas y el formato de salida; publicó 4 descubrimientos con cifras verificadas. Corregí dos cosas tras verla: el modelo escribía cifras con punto de miles y coma decimal (`1.835.101,0`) y usaba «retorno vacío»; ahora el prompt fija el formato y el vocabulario, y la app pasa el texto por el mismo filtro de lenguaje simple. Las notas humanas son texto libre y viajan al modelo: no deben contener nombres de personas.
 
 Otras correcciones menores del build (también en la bitácora): la API devolvía 400 en vez de 413 con cuerpos _chunked_; un caso de prueba de path traversal era normalizado por el cliente HTTP; el default de `DATA_DIR` apuntaba a una carpeta que no existía. La autoevaluación de usabilidad encontró 8 fallos de la primera versión (por ejemplo, acción próxima del jefe de guardia apuntando al caso equivocado) y se arreglaron.
 
@@ -48,7 +48,7 @@ Otras correcciones menores del build (también en la bitácora): la API devolví
 
 - **Credenciales fuera de prompts y archivos.** Abrí el túnel SSH y escribí la contraseña yo mismo en mi terminal; vive en el archivo de credenciales de libpq. La IA nunca la puso en un comando.
 - **Consultas de solo lectura y deliberadas.** Usuario sin permisos de escritura (INSERT = false). No se descargó la tabla completa de telemetría (281 MB): la IA calculó características por ciclo en el servidor y guardó solo datos derivados.
-- **LLM solo sobre agregados.** El verificador es estadística determinística, y las filas crudas se procesan en el navegador y nunca se suben. El agente opcional de descubrimientos (local) envía a OpenAI únicamente resultados agregados, sin filas, operadores, GPS ni credenciales; cada solicitud queda guardada y es auditable. Aún no hubo ninguna corrida real.
+- **LLM solo sobre agregados.** El verificador es estadística determinística, y las filas crudas se procesan en el navegador y nunca se suben. El agente opcional de descubrimientos (local) envía a OpenAI únicamente resultados agregados, sin filas, operadores, GPS ni credenciales; cada solicitud queda guardada y es auditable. Ya hubo una corrida real, supervisada, y lo enviado no contenía nombres de operadores ni coordenadas.
 - **Datos crudos fuera del repo.** `data/raw/`, filas con nombres de operadores y marcas de tiempo por camión están en `.gitignore`. La publicación de agregados está sujeta a autorización del titular de los datos.
 - **Verificar, no asumir.** A través de la VPN, todos los puertos TCP parecían abiertos (falsos positivos); solo un saludo real de protocolo demostró qué escuchaba.
 

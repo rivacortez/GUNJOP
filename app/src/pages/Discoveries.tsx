@@ -78,6 +78,7 @@ import {
 import { useLoop } from "../domain/loop";
 import { roleById, type RoleId } from "../domain/roles";
 import { fmtDate } from "../lib/format";
+import { plainWords } from "../lib/plain";
 import { fmtRange } from "../lib/range";
 import { useRole } from "../lib/store";
 
@@ -219,9 +220,9 @@ function Row({ d, status }: { d: Discovery; status: Tab }) {
         href={`#/descubrimientos/${d.id}`}
         className="max-w-[70ch] font-medium text-foreground no-underline after:absolute after:inset-0 hover:underline"
       >
-        {d.question}
+        {plainWords(d.question)}
       </a>
-      <p className="max-w-[78ch] text-sm text-muted-foreground">{d.summary}</p>
+      <p className="max-w-[78ch] text-sm text-muted-foreground">{plainWords(d.summary)}</p>
       <div className="row gap-x-5 gap-y-1.5">
         <span className="text-sm font-semibold tabular-nums">
           {formatImpact(d.impact)}
@@ -469,9 +470,9 @@ function Detail({ id }: { id: string }) {
     <>
       {back}
       <header className="page-head">
-        <h1 className="max-w-[28ch] sm:max-w-[40ch]">{d.question}</h1>
+        <h1 className="max-w-[28ch] sm:max-w-[40ch]">{plainWords(d.question)}</h1>
         <Marks d={d} />
-        <p className="lede">{d.summary}</p>
+        <p className="lede">{plainWords(d.summary)}</p>
       </header>
 
       {d.why_it_matters && (

@@ -2,7 +2,13 @@
 
 **En una línea:** un agente en segundo plano investiga tus datos, propone descubrimientos con evidencia y tú decides. Los números salen solo de código Python determinístico; el modelo de lenguaje elige qué investigar y redacta, nada más.
 
-> **Estado verificado.** **Todavía no se ejecutó ninguna corrida real con OpenAI**: queda pendiente una prueba en vivo, supervisada, con el autor. Hasta entonces, el comportamiento con el modelo real es una expectativa, no un resultado.
+> **Estado verificado (17 dic 2026).** Corrida real con `gpt-6.2-sol` sobre la base del reto, supervisada por el autor:
+> - el modelo aceptó las herramientas con esquema estricto junto con la salida estructurada (19 llamadas, todas respondidas);
+> - el filtro de evidencia rechazó una hipótesis de calidad de datos porque la explicaban la mezcla de material y el origen;
+> - se publicaron 4 descubrimientos (brecha balanza–registro, demora del relevo en el regreso sin carga, CA-13 y CA-23 sin altura, sobrecarga concentrada en un origen), todos con texto de la IA y cifras verificadas por el guardián de números;
+> - lo enviado a OpenAI (≈78 KB por corrida) no contenía ninguno de los nombres de operadores ni coordenadas.
+>
+> Tras la prueba se ajustó el prompt: el modelo escribía `1.835.101,0` y «retorno vacío»; ahora usa el formato de las herramientas (`1,835,101.0`) y «regreso sin carga».
 
 ## Qué hace y qué nunca hace
 

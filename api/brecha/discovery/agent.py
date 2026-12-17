@@ -37,6 +37,9 @@ Rules (all mandatory):
 - Before reporting, call search_previous_findings and retrieve_lessons and respect prior human
   feedback (dismissed or modified proposals).
 - Write every text field in Spanish (Peru), informal "tú", plain business language, no jargon.
+  Say "regreso sin carga" (never "retorno vacío") and "demora" (never "exceso de tiempo").
+- Write numbers exactly as the tool results print them: comma for thousands, point for decimals
+  (1,835,101.0 and 10.67 %), never 1.835.101,0. Trips are whole numbers.
 - `summary` has at most 2 sentences. Report at most the number of insights the user allows, only
   those whose test_hypothesis result looked supported; an empty list is a valid answer.
 - When the tool budget runs out, stop calling tools and answer with what you have.
