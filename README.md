@@ -199,8 +199,6 @@ Detalle: [docs/arquitectura.md](docs/arquitectura.md).
 
 ## 7. Cómo ejecutarlo
 
-<!-- verificar comandos tras rebuild de api -->
-
 **(a) Snapshot (inicio rápido, no requiere credenciales)**
 
 ```bash
@@ -216,9 +214,10 @@ VITE_API_URL=http://127.0.0.1:8000 npm run dev                      # también: 
 
 ```bash
 # 1. Abre tú mismo el túnel SSH hacia la base (queda en localhost:5433). La contraseña va en tu pgpass, nunca en el repo.
-# 2. Variables de entorno y servidor (solo 127.0.0.1)
+ssh -N -L 5433:localhost:5432 <ssh-user>@<server>
+# 2. Variables de entorno y servidor (solo 127.0.0.1). PowerShell: $env:SOURCE_MODE = "live"
 export SOURCE_MODE=live
-export SOURCE_DSN="host=localhost port=5433 dbname=<db> user=<user>"
+export SOURCE_DSN="host=localhost port=5433 dbname=<db> user=<readonly-user>"
 cd api && .venv/Scripts/python -m uvicorn brecha.main:app_factory --factory --host 127.0.0.1 --port 8000
 # 3. App
 cd app && VITE_API_URL=http://127.0.0.1:8000 npm run dev
