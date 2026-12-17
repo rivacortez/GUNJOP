@@ -12,7 +12,7 @@ export function CaseChart({ id }: { id: CaseId }) {
         <ChartFrame
           title="Cuando la balanza marca más, el registro anota menos"
           src={["deciles"]}
-          sub="Viajes agrupados en 10 grupos iguales según el peso medido por la balanza del volquete. Promedio de cada grupo, en toneladas."
+          sub="Viajes agrupados en 10 grupos iguales según el peso medido por la balanza del volquete. Promedio de cada grupo, en toneladas. D1 es el grupo más liviano y D10 el más pesado."
           legend={[
             {
               label: "Medido por la balanza",
@@ -20,7 +20,7 @@ export function CaseChart({ id }: { id: CaseId }) {
               kind: "line",
             },
             {
-              label: "Anotado por despacho",
+              label: "Anotado por despacho (línea discontinua)",
               color: "var(--series-2)",
               kind: "line",
             },
@@ -52,6 +52,7 @@ export function CaseChart({ id }: { id: CaseId }) {
               {
                 name: "Registrado",
                 color: "var(--series-2)",
+                dashed: true,
                 values: d.map((r) => r.mean_register_t),
               },
             ]}
@@ -67,7 +68,7 @@ export function CaseChart({ id }: { id: CaseId }) {
         <ChartFrame
           title="Los ciclos que empiezan a las 06 h y 18 h duran el doble"
           src={["cycleHour", "shift"]}
-          sub="Mediana del tiempo de ciclo según la hora en que empieza, en minutos. Franjas sombreadas: cambio de guardia."
+          sub="Mediana del tiempo de ciclo según la hora en que empieza, en minutos. Eje horizontal: hora del día (0 a 23). Franjas sombreadas: cambio de guardia."
           legend={[
             {
               label: "Mediana del ciclo",
@@ -105,6 +106,7 @@ export function CaseChart({ id }: { id: CaseId }) {
               label: `resto del día ${fmt0(shift.median_cycle_other_min)} min`,
             }}
             highlight={[6, 18]}
+            highlightLabel="cambio de guardia"
             format={(v) => `${fmt0(v)} min`}
             yMin={0}
             ariaLabel="Mediana del tiempo de ciclo por hora de inicio"
@@ -159,7 +161,7 @@ export function CaseChart({ id }: { id: CaseId }) {
         <ChartFrame
           title="Horas sin señal por volquete"
           src={["telemetry"]}
-          sub="Suma de los huecos de telemetría mayores a 5 minutos en el periodo."
+          sub="Suma de los huecos de telemetría mayores a 5 minutos en el periodo. La línea de referencia marca la meta de 24 h; las barras que la superan están sobre la meta."
           table={{
             columns: [
               { label: "Volquete" },
@@ -181,12 +183,13 @@ export function CaseChart({ id }: { id: CaseId }) {
             rows={d.map((r) => ({
               label: r.camion,
               values: [r.hours_in_gaps_over_5min],
-              tone:
-                r.hours_in_gaps_over_5min > 24 ? "var(--serious)" : undefined,
             }))}
             series={[{ name: "Horas sin señal", color: "var(--series-1)" }]}
             format={(v) => `${fmt1(v)} h`}
-            reference={{ value: 24, label: "meta 24 h" }}
+            reference={{
+              value: 24,
+              label: "meta 24 h",
+            }}
             ariaLabel="Horas sin señal de telemetría por volquete"
           />
         </ChartFrame>

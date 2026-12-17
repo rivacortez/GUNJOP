@@ -1,5 +1,15 @@
-import { useRef, useState } from "react";
-import { PageHead } from "../components/ui";
+import { useEffect, useRef, useState } from "react";
+import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
+import { Button } from "@/components/ui/button";
+import {
+  Panel,
+  Callout,
+  ConfirmButton,
+  OptionSelect,
+  PageHead,
+  Status,
+} from "../components/brecha";
 import { catalogue, type KpiId } from "../data";
 import { STORAGE_NOTE } from "../repo";
 import {
@@ -13,20 +23,38 @@ import {
 } from "../domain/actions";
 import { CASES, caseById, type CaseId } from "../domain/cases";
 import { ROLES, roleById, type RoleId } from "../domain/roles";
-import { download, hashParam, useRole, type RoleView } from "../lib/store";
+import { download, hashParam, useRole } from "../lib/store";
 
 // Read once at load: render must stay pure.
 const TODAY_ISO = new Date().toISOString().slice(0, 10);
 
 export default function Actions() {
   const { actions, update, add, remove, reset, replaceAll } = useActions();
-  const [role, setRole] = useRole();
+  const [role] = useRole();
   const [caseFilter, setCaseFilter] = useState<CaseId | "todos">(() => {
     const c = hashParam("caso");
     return c && caseById(c) ? (c as CaseId) : "todos";
   });
   const [msg, setMsg] = useState<string>("");
+  const [showAllFirst, setShowAllFirst] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
+  // Card to refocus once it has remounted in its new lane.
+  const focusId = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!focusId.current) return;
+    document.getElementById(`action-${focusId.current}`)?.focus();
+    focusId.current = null;
+  }, [actions]);
+
+  const change = (a: Action, p: Partial<Action>) => {
+    if (p.state && p.state !== a.state) {
+      focusId.current = a.id;
+      const label = STATES.find((s) => s.id === p.state)?.label;
+      setMsg(`Acción movida a ${label}`);
+    }
+    update(a.id, p);
+  };
 
   const shown = actions.filter(
     (a) =>
@@ -54,51 +82,42 @@ export default function Actions() {
         lede="Las acciones vienen precargadas desde el plan de cada caso. Asigna responsable y fecha, mueve el estado y anota lo que pasó. Una acción pasa a «verificado» solo cuando su indicador mejora en el verificador."
       />
 
-      <section className="callout info" role="note">
+      <Callout tone="info">
         <strong>Almacenamiento.</strong> {STORAGE_NOTE} Para compartir el
         avance, exporta el archivo JSON y envíalo por el canal de la operación.
-      </section>
+      </Callout>
 
-      <section className="card stack no-print" aria-label="Filtros y archivo">
+      <Panel
+        variant="plain"
+        className="no-print"
+        aria-label="Filtros y archivo"
+      >
         <div className="row">
-          <label className="field">
-            Rol
-            <select
-              value={role}
-              onChange={(e) => setRole(e.target.value as RoleView)}
-            >
-              <option value="todos">Todos los roles</option>
-              {ROLES.map((r) => (
-                <option key={r.id} value={r.id}>
-                  {r.name}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="field">
+          <label className="field min-w-[240px] flex-1 sm:flex-none">
             Caso
-            <select
+            <OptionSelect
               value={caseFilter}
-              onChange={(e) =>
-                setCaseFilter(e.target.value as CaseId | "todos")
-              }
-            >
-              <option value="todos">Todos los casos</option>
-              {CASES.map((c) => (
-                <option key={c.id} value={c.id}>
-                  {c.number} · {c.title.slice(0, 48)}
-                  {c.title.length > 48 ? "…" : ""}
-                </option>
-              ))}
-            </select>
+              onChange={(v) => setCaseFilter(v as CaseId | "todos")}
+              options={[
+                { value: "todos", label: "Todos los casos" },
+                ...CASES.map((c) => ({
+                  value: c.id,
+                  label: `${c.number} · ${c.title.slice(0, 48)}${c.title.length > 48 ? "…" : ""}`,
+                })),
+              ]}
+            />
           </label>
-          <div
-            className="row"
-            style={{ marginLeft: "auto", alignSelf: "flex-end" }}
-          >
-            <button
+          <p className="small muted self-end pb-2.5">
+            Rol:{" "}
+            <strong className="text-foreground">
+              {role === "todos" ? "todos" : roleById(role).name}
+            </strong>{" "}
+            (cámbialo arriba, en «Ver como»)
+          </p>
+          <div className="row sm:ml-auto sm:self-end">
+            <Button
+              variant="outline"
               type="button"
-              className="btn"
               onClick={() =>
                 download(
                   `brecha-acciones-${TODAY_ISO}.json`,
@@ -107,14 +126,14 @@ export default function Actions() {
               }
             >
               Exportar JSON
-            </button>
-            <button
+            </Button>
+            <Button
+              variant="outline"
               type="button"
-              className="btn"
               onClick={() => fileRef.current?.click()}
             >
               Importar JSON
-            </button>
+            </Button>
             <input
               ref={fileRef}
               type="file"
@@ -122,22 +141,16 @@ export default function Actions() {
               hidden
               onChange={(e) => void onImport(e.target.files?.[0])}
             />
-            <button
-              type="button"
-              className="btn"
-              onClick={() => {
-                if (
-                  window.confirm(
-                    "¿Restablecer las acciones sugeridas? Se perderán los cambios guardados en este navegador.",
-                  )
-                ) {
-                  reset();
-                  setMsg("Acciones restablecidas al plan sugerido.");
-                }
+            <ConfirmButton
+              label="Restablecer"
+              title="¿Restablecer las acciones sugeridas?"
+              description="Se pierden los cambios guardados en este navegador y vuelve el plan sugerido. No se puede deshacer."
+              confirmLabel="Restablecer"
+              onConfirm={() => {
+                reset();
+                setMsg("Acciones restablecidas al plan sugerido.");
               }}
-            >
-              Restablecer
-            </button>
+            />
           </div>
         </div>
         {msg && (
@@ -145,7 +158,7 @@ export default function Actions() {
             {msg}
           </p>
         )}
-      </section>
+      </Panel>
 
       <NewAction
         defaultCase={caseFilter === "todos" ? "registro" : caseFilter}
@@ -156,32 +169,56 @@ export default function Actions() {
         }}
       />
 
-      <div className="kanban">
+      <div className="grid grid-cols-1 gap-8 lg:grid-cols-4 lg:gap-0">
         {STATES.map((s, si) => {
-          const lane = shown.filter((a) => a.state === s.id);
+          const all = shown.filter((a) => a.state === s.id);
+          const LIMIT = 6;
+          const collapsible = si === 0 && all.length > LIMIT;
+          const lane =
+            collapsible && !showAllFirst ? all.slice(0, LIMIT) : all;
           return (
             <section
               key={s.id}
-              className="lane"
+              className="min-w-0 content-start border-t pt-4 lg:border-t-0 lg:border-l lg:px-4 lg:pt-0 lg:first:border-l-0 lg:first:pl-0 lg:last:pr-0"
               aria-labelledby={`lane-${s.id}`}
             >
-              <h3 id={`lane-${s.id}`}>
+              <h2
+                id={`lane-${s.id}`}
+                className="mb-3 flex items-baseline justify-between text-base font-semibold"
+              >
                 <span>{s.label}</span>
-                <span className="muted">{lane.length}</span>
-              </h3>
-              {lane.map((a) => (
-                <ActionCard
-                  key={a.id}
-                  a={a}
-                  onChange={(p) => update(a.id, p)}
-                  onRemove={() => remove(a.id)}
-                  prev={STATES[si - 1]?.id}
-                  next={STATES[si + 1]?.id}
-                />
-              ))}
-              {lane.length === 0 && (
-                <p className="small muted">Sin acciones.</p>
-              )}
+                <span className="text-sm font-normal text-muted-foreground tabular-nums">
+                  {all.length}
+                  <span className="sr-only"> acciones</span>
+                </span>
+              </h2>
+              <div className="grid gap-3">
+                {lane.map((a) => (
+                  <ActionCard
+                    key={a.id}
+                    a={a}
+                    onChange={(p) => change(a, p)}
+                    onRemove={() => remove(a.id)}
+                    prev={STATES[si - 1]?.id}
+                    next={STATES[si + 1]?.id}
+                  />
+                ))}
+                {lane.length === 0 && (
+                  <p className="text-sm text-muted-foreground">Sin acciones.</p>
+                )}
+                {collapsible && (
+                  <Button
+                    variant="outline"
+                    type="button"
+                    aria-expanded={showAllFirst}
+                    onClick={() => setShowAllFirst((v) => !v)}
+                  >
+                    {showAllFirst
+                      ? "Mostrar menos"
+                      : `Mostrar todas (${all.length})`}
+                  </Button>
+                )}
+              </div>
             </section>
           );
         })}
@@ -210,50 +247,55 @@ function ActionCard({
     a.state !== "verificado" &&
     a.due < TODAY_ISO;
   return (
-    <article className="action" aria-label={a.title}>
-      <div className="action-head">
-        <strong>{a.title}</strong>
+    <article
+      id={`action-${a.id}`}
+      tabIndex={-1}
+      className="grid gap-3 rounded-lg border bg-card p-4 outline-none focus-visible:ring-[3px] focus-visible:ring-ring/50"
+      aria-label={a.title}
+    >
+      <div className="grid gap-1.5">
+        <strong className="leading-snug">{a.title}</strong>
+        {overdue && <Status tone="critical">Vencida</Status>}
       </div>
-      <div className="small muted">
-        <a href={`#/caso/${a.caseId}`}>Caso {c?.number}</a> ·{" "}
-        {a.origin === "manual" ? "agregada" : "sugerida"}
-        <> · indicador: {indicatorText(a)}</>
-      </div>
-      <label className="field">
-        Responsable
-        <select
-          value={a.owner}
-          onChange={(e) =>
-            onChange({
-              owner: e.target.value as RoleId,
-              ownerLabel: roleById(e.target.value as RoleId).name,
-            })
-          }
+      <div className="text-sm text-muted-foreground">
+        <a
+          href={`#/caso/${a.caseId}`}
+          className="flex min-h-11 w-fit items-center md:min-h-0"
         >
-          {ROLES.map((r) => (
-            <option key={r.id} value={r.id}>
-              {r.name}
-            </option>
-          ))}
-        </select>
-      </label>
+          Caso {c?.number}
+          <span className="sr-only">: ver caso</span>
+        </a>
+        <p>
+          {a.origin === "manual" ? "Agregada" : "Sugerida"} · indicador:{" "}
+          {indicatorText(a)}
+        </p>
+      </div>
+
       <div className="action-meta">
         <label className="field">
-          Estado
-          <select
-            value={a.state}
-            onChange={(e) => onChange({ state: e.target.value as ActionState })}
-          >
-            {STATES.map((s) => (
-              <option key={s.id} value={s.id}>
-                {s.label}
-              </option>
-            ))}
-          </select>
+          Responsable
+          <OptionSelect
+            value={a.owner}
+            onChange={(v) =>
+              onChange({
+                owner: v as RoleId,
+                ownerLabel: roleById(v as RoleId).name,
+              })
+            }
+            options={ROLES.map((r) => ({ value: r.id, label: r.name }))}
+          />
         </label>
         <label className="field">
-          Fecha límite{overdue ? " · vencida" : ""}
-          <input
+          Estado
+          <OptionSelect
+            value={a.state}
+            onChange={(v) => onChange({ state: v as ActionState })}
+            options={STATES.map((st) => ({ value: st.id, label: st.label }))}
+          />
+        </label>
+        <label className="field">
+          Fecha límite
+          <Input
             type="date"
             value={a.due}
             onChange={(e) => onChange({ due: e.target.value })}
@@ -263,7 +305,7 @@ function ActionCard({
       </div>
       <label className="field">
         Notas
-        <textarea
+        <Textarea
           value={a.notes}
           onChange={(e) => onChange({ notes: e.target.value })}
           placeholder="Qué se hizo, qué falta, qué se encontró"
@@ -271,33 +313,38 @@ function ActionCard({
       </label>
       <div className="row">
         {prev && (
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             type="button"
-            className="btn small"
             onClick={() => onChange({ state: prev })}
             aria-label={`Regresar a ${STATES.find((s) => s.id === prev)?.label}`}
           >
             ←
-          </button>
+          </Button>
         )}
         {next && (
-          <button
+          <Button
+            variant="outline"
+            size="sm"
             type="button"
-            className="btn small"
             onClick={() => onChange({ state: next })}
           >
             Pasar a {STATES.find((s) => s.id === next)?.label.toLowerCase()} →
-          </button>
+          </Button>
         )}
         {a.origin === "manual" && (
-          <button
-            type="button"
-            className="btn small"
-            style={{ marginLeft: "auto" }}
-            onClick={onRemove}
-          >
-            Eliminar
-          </button>
+          <div className="ml-auto">
+            <ConfirmButton
+              label="Eliminar"
+              size="sm"
+              variant="ghost"
+              title="¿Eliminar esta acción?"
+              description={`Se elimina «${a.title}» de este navegador. No se puede deshacer.`}
+              confirmLabel="Eliminar acción"
+              onConfirm={onRemove}
+            />
+          </div>
         )}
       </div>
     </article>
@@ -322,19 +369,14 @@ function NewAction({
   if (!open) {
     return (
       <div className="no-print">
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => setOpen(true)}
-        >
+        <Button type="button" onClick={() => setOpen(true)}>
           + Agregar acción
-        </button>
+        </Button>
       </div>
     );
   }
   return (
     <form
-      className="card stack no-print"
       aria-label="Nueva acción"
       onSubmit={(e) => {
         e.preventDefault();
@@ -353,75 +395,72 @@ function NewAction({
         setOpen(false);
       }}
     >
-      <h2>Nueva acción</h2>
-      <label className="field">
-        Qué hay que hacer
-        <input
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          required
-          autoFocus
-        />
-      </label>
-      <div className="action-meta">
+      <Panel className="no-print">
+        <h2>Nueva acción</h2>
         <label className="field">
-          Caso
-          <select
-            value={caseId}
-            onChange={(e) => setCaseId(e.target.value as CaseId)}
-          >
-            {CASES.map((c) => (
-              <option key={c.id} value={c.id}>
-                Caso {c.number}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Responsable
-          <select
-            value={owner}
-            onChange={(e) => setOwner(e.target.value as RoleId)}
-          >
-            {ROLES.map((r) => (
-              <option key={r.id} value={r.id}>
-                {r.name}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Indicador
-          <select
-            value={kpi}
-            onChange={(e) => setKpi(e.target.value as KpiId | "")}
-          >
-            <option value="">Sin indicador</option>
-            {(Object.keys(catalogue) as KpiId[]).map((k) => (
-              <option key={k} value={k}>
-                {catalogue[k].label}
-              </option>
-            ))}
-          </select>
-        </label>
-        <label className="field">
-          Fecha límite
-          <input
-            type="date"
-            value={due}
-            onChange={(e) => setDue(e.target.value)}
+          Qué hay que hacer
+          <Input
+            type="text"
+            value={title}
+            onChange={(e) => setTitle(e.target.value)}
+            required
+            autoFocus
           />
         </label>
-      </div>
-      <div className="row">
-        <button type="submit" className="btn primary">
-          Agregar
-        </button>
-        <button type="button" className="btn" onClick={() => setOpen(false)}>
-          Cancelar
-        </button>
-      </div>
+        <div className="action-meta">
+          <label className="field">
+            Caso
+            <OptionSelect
+              value={caseId}
+              onChange={(v) => setCaseId(v as CaseId)}
+              options={CASES.map((c) => ({
+                value: c.id,
+                label: `Caso ${c.number}`,
+              }))}
+            />
+          </label>
+          <label className="field">
+            Responsable
+            <OptionSelect
+              value={owner}
+              onChange={(v) => setOwner(v as RoleId)}
+              options={ROLES.map((r) => ({ value: r.id, label: r.name }))}
+            />
+          </label>
+          <label className="field">
+            Indicador
+            <OptionSelect
+              value={kpi}
+              onChange={(v) => setKpi(v as KpiId | "")}
+              options={[
+                { value: "", label: "Sin indicador" },
+                ...(Object.keys(catalogue) as KpiId[]).map((k) => ({
+                  value: k,
+                  label: catalogue[k].label,
+                })),
+              ]}
+            />
+          </label>
+          <label className="field">
+            Fecha límite
+            <Input
+              type="date"
+              value={due}
+              onChange={(e) => setDue(e.target.value)}
+            />
+          </label>
+        </div>
+        <div className="row">
+          <Button type="submit">Agregar</Button>
+          <Button
+            variant="outline"
+            type="button"
+            onClick={() => setOpen(false)}
+          >
+            Cancelar
+          </Button>
+        </div>
+      </Panel>
     </form>
   );
 }

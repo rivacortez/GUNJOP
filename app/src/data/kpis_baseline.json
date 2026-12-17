@@ -1,6 +1,6 @@
 {
  "schema": "brecha.kpis.v1",
- "label": "Línea base · 15 ago – 15 set 2026",
+ "label": "Línea base · 15 ago – 14 set 2026",
  "source": "csv",
  "period": {
   "from": "2026-08-15",

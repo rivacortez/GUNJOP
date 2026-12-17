@@ -1,0 +1,185 @@
+/* Read-only client for the Brecha API (GET only, under /api/v1). Pure: no bundled
+   JSON and no DOM, so it runs under node --test with an injected fetch.
+   Nothing here ever sends a body or a method other than GET. */
+
+export type FetchFn = typeof fetch;
+
+export interface Meta {
+  source: "live" | "snapshot";
+  generated_at: string;
+  query_ms: number;
+  cache_ttl_s?: number;
+}
+
+export interface RemoteData {
+  app: unknown;
+  kpis: unknown;
+  demo: unknown;
+  meta: Meta;
+  /** Sum of the three query times, in ms. */
+  queryMs: number;
+}
+
+/** Accepts "http://host:8000", "http://host:8000/" or ".../api/v1" and returns ".../api/v1". */
+export function apiBase(url: string): string {
+  const root = url.trim().replace(/\/+$/, "").replace(/\/api\/v1$/, "");
+  return `${root}/api/v1`;
+}
+
+export class ApiError extends Error {
+  readonly status: number;
+  readonly detail: string;
+  constructor(status: number, detail: string) {
+    super(`HTTP ${status}${detail ? `: ${detail}` : ""}`);
+    this.status = status;
+    this.detail = detail;
+  }
+}
+
+/** FastAPI errors: {detail: string} or {detail: [{msg, loc}]}. */
+function detailOf(body: unknown): string {
+  const d = (body as { detail?: unknown } | null)?.detail;
+  if (typeof d === "string") return d;
+  if (Array.isArray(d))
+    return d
+      .map((e) => (e as { msg?: unknown }).msg)
+      .filter((m): m is string => typeof m === "string")
+      .join("; ");
+  return "";
+}
+
+export async function getJson<T = unknown>(
+  base: string,
+  path: string,
+  opts: { fetchFn?: FetchFn; timeoutMs?: number } = {},
+): Promise<T> {
+  const f = opts.fetchFn ?? fetch;
+  const ctl = new AbortController();
+  const timer = setTimeout(() => ctl.abort(), opts.timeoutMs ?? 8000);
+  try {
+    const res = await f(`${base}${path}`, {
+      method: "GET",
+      headers: { Accept: "application/json" },
+      signal: ctl.signal,
+    });
+    let body: unknown = null;
+    try {
+      body = await res.json();
+    } catch {
+      /* non-JSON error page */
+    }
+    if (!res.ok) throw new ApiError(res.status, detailOf(body));
+    return body as T;
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+const isObj = (v: unknown): v is Record<string, unknown> =>
+  typeof v === "object" && v !== null && !Array.isArray(v);
+
+/** Removes the top-level `meta`; the rest is the exact shape of the bundled JSON. */
+export function stripMeta(payload: unknown): { rest: unknown; meta: Meta | null } {
+  if (!isObj(payload)) return { rest: payload, meta: null };
+  const { meta, ...rest } = payload;
+  const m = isObj(meta) ? meta : null;
+  return {
+    rest,
+    meta:
+      m && (m.source === "live" || m.source === "snapshot")
+        ? {
+            source: m.source,
+            generated_at: String(m.generated_at ?? ""),
+            query_ms: Number(m.query_ms ?? 0),
+            cache_ttl_s: typeof m.cache_ttl_s === "number" ? m.cache_ttl_s : undefined,
+          }
+        : null,
+  };
+}
+
+/** Cheap structural check: enough to refuse a payload the pages would crash on. */
+export function validate(app: unknown, kpis: unknown, demo: unknown): string | null {
+  if (!isObj(app) || !Array.isArray(app.impact_total) || app.impact_total.length === 0)
+    return "respuesta /data/app inválida";
+  if (!isObj(kpis) || !isObj(kpis.overall) || !isObj(kpis.catalogue) || !Array.isArray(kpis.weekly))
+    return "respuesta /data/kpis inválida";
+  if (!isObj(demo)) return "respuesta /data/demo-loop inválida";
+  return null;
+}
+
+/** Fetches the three datasets in parallel. Throws on any failure (caller falls back). */
+export async function fetchData(
+  url: string,
+  opts: { fetchFn?: FetchFn; timeoutMs?: number } = {},
+): Promise<RemoteData> {
+  const base = apiBase(url);
+  const [a, k, d] = await Promise.all([
+    getJson(base, "/data/app", opts),
+    getJson(base, "/data/kpis", opts),
+    getJson(base, "/data/demo-loop", opts),
+  ]);
+  const app = stripMeta(a);
+  const kpis = stripMeta(k);
+  const demo = stripMeta(d);
+  const bad = validate(app.rest, kpis.rest, demo.rest);
+  if (bad) throw new Error(bad);
+  if (!app.meta) throw new Error("respuesta sin meta");
+  return {
+    app: app.rest,
+    kpis: kpis.rest,
+    demo: demo.rest,
+    meta: app.meta,
+    queryMs: app.meta.query_ms + (kpis.meta?.query_ms ?? 0) + (demo.meta?.query_ms ?? 0),
+  };
+}
+
+/* ---------- server-side verification ---------- */
+
+export interface VerifyWindow {
+  kpi: string;
+  base_start: string;
+  base_end: string;
+  new_start: string;
+  new_end: string;
+}
+export interface VerifyQuery {
+  kpi: string;
+  base_start: string;
+  base_end: string;
+  new_start: string;
+  new_end: string;
+}
+
+export const fetchWindows = (url: string, opts: { fetchFn?: FetchFn } = {}) =>
+  getJson<VerifyWindow[]>(apiBase(url), "/verify/windows", opts);
+
+/** Returns the brecha.compare.v1 object without `meta`, plus the meta. */
+export async function fetchVerify(
+  url: string,
+  q: VerifyQuery,
+  opts: { fetchFn?: FetchFn; timeoutMs?: number } = {},
+): Promise<{ comparison: unknown; meta: Meta | null }> {
+  const qs = new URLSearchParams({ ...q });
+  const r = await getJson(apiBase(url), `/verify?${qs.toString()}`, {
+    timeoutMs: 90_000,
+    ...opts,
+  });
+  const { rest, meta } = stripMeta(r);
+  return { comparison: rest, meta };
+}
+
+/** Spanish message for a failed /verify call. */
+export function verifyErrorMessage(e: unknown): string {
+  if (e instanceof ApiError) {
+    if (e.status === 409)
+      return "La foto fija del servidor no puede calcular ese periodo. Elige uno de los periodos guardados.";
+    if (e.status === 422)
+      return `Los datos de la consulta no son válidos${e.detail ? ` (${e.detail})` : ""}. Revisa el indicador y las fechas.`;
+    if (e.status === 503)
+      return "El servidor no puede leer la base ahora mismo. Inténtalo de nuevo en unos minutos.";
+    return `El servidor respondió con un error (${e.status}).`;
+  }
+  if (e instanceof DOMException && e.name === "AbortError")
+    return "El servidor tardó demasiado en responder. Inténtalo de nuevo.";
+  return "No se pudo conectar con el servidor.";
+}

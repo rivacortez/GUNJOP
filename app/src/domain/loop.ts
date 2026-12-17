@@ -73,7 +73,7 @@ function valid(x: unknown): LoopStore | null {
   return { loops: p.loops ?? {}, log: Array.isArray(p.log) ? p.log : [] };
 }
 
-// Persistence goes through the repository (localStorage today, API later).
+// Persistence goes through the repository (browser localStorage only; no write API).
 let current: LoopStore = valid(repository.peek?.("loop")) ?? empty();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());

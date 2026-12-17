@@ -15,6 +15,7 @@ data/
 # Local explainer video projects (renders and node_modules are large)
 video/
 video-brecha/
+video-manzanitas/
 
 # Python
 __pycache__/

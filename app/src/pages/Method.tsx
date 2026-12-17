@@ -1,4 +1,11 @@
-import { Badge, PageHead, Src } from "../components/ui";
+import type { ReactNode } from "react";
+import {
+  Status,
+  Callout,
+  Disclosure,
+  PageHead,
+  Sources,
+} from "../components/brecha";
 import { PERIOD_LABEL, quality } from "../data";
 import { fmt0 } from "../lib/format";
 
@@ -69,96 +76,212 @@ const LIMITS = [
   "Los 50 ciclos sin registro (7,272 t medidas) se toman de los hallazgos del análisis; el resto de cifras de higiene se recalculan en el verificador.",
 ];
 
+/** An unframed page section: heading + prose-width body. */
+function Section({
+  id,
+  title,
+  intro,
+  children,
+}: {
+  id: string;
+  title: string;
+  intro?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="grid gap-4 border-t pt-6">
+      <h2 id={id}>{title}</h2>
+      {intro && <p className="sub max-w-[70ch]">{intro}</p>}
+      {children}
+    </section>
+  );
+}
+
+/** One verification step: plain words first, technical detail on demand. */
+function Step({
+  n,
+  title,
+  plain,
+  children,
+}: {
+  n: number;
+  title: string;
+  plain: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <li className="grid max-w-[70ch] gap-1">
+      <h3>
+        <span className="text-muted-foreground tabular-nums">{n}. </span>
+        {title}
+      </h3>
+      <p className="m-0 text-sm">
+        <span className="font-semibold">En palabras simples: </span>
+        {plain}
+      </p>
+      <Disclosure title="Detalle técnico">
+        <div className="grid gap-2 text-sm">{children}</div>
+      </Disclosure>
+    </li>
+  );
+}
+
 export default function Method() {
   return (
-    <>
+    <div className="grid gap-8">
       <PageHead
         eyebrow="Método"
         title="Cómo se verificó y qué se descartó"
         lede={`Datos de ciclos de acarreo y telemetría de 6 volquetes, ${PERIOD_LABEL}. Acceso de solo lectura; la app solo contiene cifras agregadas, sin nombres de operadores ni filas crudas.`}
       />
 
-      <section className="card stack" aria-labelledby="m-how">
-        <h2 id="m-how">Cómo se verificó</h2>
-        <ol className="plan">
-          <li>
-            Se compararon dos fuentes del mismo viaje: el tonelaje anotado por
-            despacho y el peso medido por la balanza del volquete.
-          </li>
-          <li>
-            Se probó si la balanza mide algo físico: el combustible del tramo
-            cargado sube con el peso medido (efectos fijos por volquete y ruta);
-            en el retorno vacío, donde el peso no debería importar, no sube
-            (prueba placebo).
-          </li>
-          <li>
-            Se descompuso la brecha por destino, origen, pala, semana y
-            material, para descartar que la explique un solo equipo o un
-            incidente.
-          </li>
-          <li>
-            Se midió el cambio de guardia dentro de cada ciclo (carga, acarreo,
-            descarga, retorno) y no solo entre ciclos.
-          </li>
-          <li>
-            Cada indicador tiene una implementación de referencia (
-            <code>analysis/verify.py</code>) y la misma lógica corre en el
-            navegador; ambas reproducen la línea base.
-          </li>
+      <Section id="m-how" title="Cómo se verificó">
+        <ol className="m-0 grid list-none gap-5 p-0">
+          <Step
+            n={1}
+            title="Comparar dos fuentes del mismo viaje"
+            plain="se puso lado a lado lo que anotó el despacho y lo que midió la balanza del volquete, viaje por viaje."
+          >
+            <p className="m-0">
+              Se compararon dos fuentes del mismo viaje: el tonelaje anotado por
+              despacho y el peso medido por la balanza del volquete.
+            </p>
+            <p className="m-0">
+              <strong>Cruce de tablas (join).</strong> Los identificadores de
+              camión se escriben distinto en cada tabla (<code>CA01</code> en{" "}
+              <code>ciclos</code>, <code>CA-01</code> en <code>telemetria</code>
+              ), así que se normalizan antes de cualquier cruce.
+            </p>
+          </Step>
+          <Step
+            n={2}
+            title="Probar que la balanza mide algo físico"
+            plain="un camión que lleva más peso debería gastar más combustible con carga, pero no al volver vacío. Eso fue lo que se encontró."
+          >
+            <p className="m-0">
+              Se probó si la balanza mide algo físico: el combustible del tramo
+              cargado sube con el peso medido (efectos fijos por volquete y
+              ruta); en el retorno vacío, donde el peso no debería importar, no
+              sube (prueba placebo).
+            </p>
+            <dl className="qa">
+              <dt>Efectos fijos</dt>
+              <dd>
+                Cada viaje se compara solo con viajes del mismo camión, origen y
+                destino (efectos fijos camión × origen × destino, controlando
+                distancia), para que la diferencia no venga de otra ruta u otro
+                equipo.
+              </dd>
+              <dt>Placebo</dt>
+              <dd>
+                El mismo modelo con el combustible del retorno vacío: 0.009
+                ±0.063, es decir, ≈ 0. Si el combustible subiera también ahí, la
+                causa sería otra.
+              </dd>
+              <dt>Incertidumbre</dt>
+              <dd>
+                Los viajes de una misma guardia no son independientes, así que
+                el intervalo usa errores cluster-robustos (clusters = camión ×
+                guardia × fecha de guardia; 242). El intervalo del tramo cargado
+                es 0.017–0.150 unidades/t.
+              </dd>
+            </dl>
+          </Step>
+          <Step
+            n={3}
+            title="Descartar que lo explique un solo equipo"
+            plain="se repartió la brecha por grupos para ver si un solo equipo o un solo día la causaba. No fue así."
+          >
+            <p className="m-0">
+              Se descompuso la brecha por destino, origen, pala, semana y
+              material, para descartar que la explique un solo equipo o un
+              incidente.
+            </p>
+          </Step>
+          <Step
+            n={4}
+            title="Mirar el cambio de guardia por dentro"
+            plain="en vez de contar solo el tiempo entre viajes, se midió cada tramo del viaje: dónde se pierde el tiempo durante el relevo."
+          >
+            <p className="m-0">
+              Se midió el cambio de guardia dentro de cada ciclo (carga,
+              acarreo, descarga, retorno) y no solo entre ciclos.
+            </p>
+          </Step>
+          <Step
+            n={5}
+            title="Repetirlo con el verificador"
+            plain="el mismo cálculo corre en Python y en tu navegador y debe dar lo mismo. Así puedes comprobar un periodo nuevo sin confiar en nosotros."
+          >
+            <p className="m-0">
+              Cada indicador tiene una implementación de referencia (
+              <code>analysis/verify.py</code>) y la misma lógica corre en el
+              navegador; ambas reproducen la línea base.
+            </p>
+            <dl className="qa">
+              <dt>Bootstrap por clusters</dt>
+              <dd>
+                Compara dos periodos por diferencia de medianas (o de
+                proporciones). Para medir la incertidumbre se remuestrean los
+                grupos camión × guardia × fecha operativa, no viajes sueltos (B
+                = 2000, semilla 20261217).
+              </dd>
+              <dt>Paridad</dt>
+              <dd>
+                <code>analysis/parity_test.py</code> corre ambas
+                implementaciones sobre 7 fixtures compartidos (resultado ALL
+                PASS). Hizo falta una suma secuencial en Python para igualar a
+                JavaScript al último dígito.
+              </dd>
+            </dl>
+          </Step>
         </ol>
-        <Src k={["findings"]} />
-      </section>
+        <Sources k={["findings"]} />
+      </Section>
 
-      <section className="card stack" aria-labelledby="m-disc">
-        <h2 id="m-disc">Hipótesis descartadas</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Hipótesis</th>
-                <th scope="col">Veredicto</th>
-                <th scope="col">Por qué</th>
-              </tr>
-            </thead>
-            <tbody>
-              {DISCARDED.map((d) => (
-                <tr key={d.h}>
-                  <td>{d.h}</td>
-                  <td>
-                    <Badge
-                      tone={
-                        d.verdict === "Descartada"
-                          ? "neutral"
-                          : d.verdict === "Menor"
-                            ? "good"
-                            : "warning"
-                      }
-                    >
-                      {d.verdict}
-                    </Badge>
-                  </td>
-                  <td>{d.why}</td>
-                </tr>
-              ))}
-            </tbody>
-          </table>
-        </div>
-        <Src k={["findings"]} />
-      </section>
+      <Section
+        id="m-disc"
+        title="Hipótesis descartadas"
+        intro="Cada hipótesis se contrastó con los datos. Descartada significa que los datos no la sostienen; no concluyente, que no alcanzan para decidir."
+      >
+        <ul className="m-0 grid max-w-[70ch] list-none gap-4 p-0">
+          {DISCARDED.map((d) => (
+            <li key={d.h} className="grid gap-1 border-b pb-4 last:border-b-0">
+              <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                <h3 className="m-0 max-w-[50ch]">{d.h}</h3>
+                <Status
+                  tone={
+                    d.verdict === "Descartada"
+                      ? "neutral"
+                      : d.verdict === "Menor"
+                        ? "good"
+                        : "warning"
+                  }
+                >
+                  {d.verdict}
+                </Status>
+              </div>
+              <p className="m-0 text-sm text-muted-foreground">{d.why}</p>
+            </li>
+          ))}
+        </ul>
+        <Sources k={["findings"]} />
+      </Section>
 
-      <section className="card stack" aria-labelledby="m-lim">
-        <h2 id="m-lim">Límites y supuestos</h2>
-        <ul className="plain">
+      <Section id="m-lim" title="Límites y supuestos">
+        <Callout tone="warn" className="max-w-[70ch]">
+          Estas cifras tienen límites que conviene conocer antes de actuar.
+        </Callout>
+        <ul className="plain max-w-[70ch] list-disc">
           {LIMITS.map((l) => (
             <li key={l}>{l}</li>
           ))}
         </ul>
-        <Src k={["findings"]} />
-      </section>
+        <Sources k={["findings"]} />
+      </Section>
 
-      <section className="card stack" aria-labelledby="m-rep">
-        <h2 id="m-rep">Reproducir</h2>
-        <pre className="code">{`# 1. Indicadores desde un CSV de ciclos (mismas columnas que la tabla ciclos)
+      <Section id="m-rep" title="Reproducir">
+        <pre className="code max-w-[90ch]">{`# 1. Indicadores desde un CSV de ciclos (mismas columnas que la tabla ciclos)
 python -I analysis/verify.py --csv ciclos.csv --label "Periodo nuevo" --out kpis.json
 
 # 2. Desde la base de datos (incluye telemetría), conexión de solo lectura local
@@ -166,12 +289,12 @@ python -I analysis/verify.py --db --from 2026-10-01 --to 2026-10-31 --out kpis.j
 
 # 3. Regenerar los datos agregados de esta app
 cd app && npm run data && npm run build`}</pre>
-        <p className="sub">
+        <p className="sub max-w-[70ch]">
           El JSON resultante se carga en el verificador. Las credenciales nunca
           forman parte de los archivos: se leen del archivo de contraseñas local
           de PostgreSQL.
         </p>
-      </section>
-    </>
+      </Section>
+    </div>
   );
 }

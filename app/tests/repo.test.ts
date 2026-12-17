@@ -1,192 +1,126 @@
-/* Repository boundary tests: enum mapping and the offline fallback / write queue.
+/* Local persistence and read-only API client tests.
    Run: npm test   (node --test with type stripping; no extra dependencies). */
 import { strict as assert } from "node:assert";
 import { test } from "node:test";
 import {
-  actionStateFromApi,
-  actionStateToApi,
-  decisionFromApi,
-  decisionToApi,
-  metricFromKpi,
-  metricToKpi,
-  verdictFromApi,
-  verdictToApi,
-} from "../src/repo/mapping.ts";
-import {
-  PendingQueue,
-  ResilientRepository,
-  type RemoteRepository,
-} from "../src/repo/resilient.ts";
-import type { Collection, Collections, Repository } from "../src/repo/repository.ts";
+  ApiError,
+  apiBase,
+  fetchData,
+  fetchVerify,
+  stripMeta,
+  verifyErrorMessage,
+} from "../src/data/remote.ts";
+import { LocalStorageRepository } from "../src/repo/localRepository.ts";
 
-/* ---------- enum mapping ---------- */
-test("action state maps en_curso <-> 'en curso' and round-trips", () => {
-  assert.equal(actionStateToApi("en_curso"), "en curso");
-  assert.equal(actionStateFromApi("en curso"), "en_curso");
-  for (const s of ["pendiente", "en_curso", "hecho", "verificado"] as const)
-    assert.equal(actionStateFromApi(actionStateToApi(s)), s);
-  assert.equal(actionStateFromApi("desconocido"), "pendiente");
-});
-
-test("decision maps aprobar/postergar/rechazar <-> aprobada/diferida/rechazada", () => {
-  assert.equal(decisionToApi("aprobar"), "aprobada");
-  assert.equal(decisionToApi("postergar"), "diferida");
-  assert.equal(decisionToApi("rechazar"), "rechazada");
-  for (const d of ["aprobar", "postergar", "rechazar"] as const)
-    assert.equal(decisionFromApi(decisionToApi(d)), d);
-  assert.equal(decisionFromApi("pendiente"), undefined);
-});
-
-test("verdicts and metrics round-trip", () => {
-  for (const v of ["mejora", "empeora", "sin_diferencia", "insuficiente", "no_comparable"] as const)
-    assert.equal(verdictFromApi(verdictToApi(v)), v);
-  assert.equal(verdictToApi("empeora"), "empeoramiento significativo");
-  assert.equal(metricToKpi("hygiene_share_pct"), "hygiene_issue_cycles");
-  assert.equal(metricFromKpi("hygiene_issue_cycles"), "hygiene_share_pct");
-  assert.equal(metricFromKpi("hygiene_issue_cycles", "hygiene_share_pct"), "hygiene_share_pct");
-  assert.equal(metricFromKpi("relevo_return_min"), "relevo_return_min");
-});
-
-/* ---------- fakes ---------- */
+/* ---------- LocalStorageRepository ---------- */
 class MemStorage {
   m = new Map<string, string>();
   getItem = (k: string) => this.m.get(k) ?? null;
   setItem = (k: string, v: string) => void this.m.set(k, v);
-  removeItem = (k: string) => void this.m.delete(k);
 }
-class MemRepo implements Repository {
-  readonly kind = "local" as const;
-  data = new Map<Collection, unknown>();
-  peek<C extends Collection>(c: C) {
-    return (this.data.get(c) as Collections[C]) ?? null;
-  }
-  async load<C extends Collection>(c: C) {
-    return this.peek(c);
-  }
-  async save<C extends Collection>(c: C, v: Collections[C]) {
-    this.data.set(c, v);
-  }
-  watch() {
-    return () => {};
-  }
-}
-class FakeRemote implements RemoteRepository {
-  readonly kind = "api" as const;
-  up = true;
-  data = new Map<Collection, unknown>();
-  saves: { c: Collection; v: unknown }[] = [];
-  async ping() {
-    if (!this.up) throw new Error("down");
-  }
-  async load<C extends Collection>(c: C) {
-    if (!this.up) throw new Error("down");
-    return (this.data.get(c) as Collections[C]) ?? null;
-  }
-  async save<C extends Collection>(c: C, v: Collections[C]) {
-    if (!this.up) throw new Error("down");
-    this.saves.push({ c, v });
-    this.data.set(c, v);
-  }
-  watch() {
-    return () => {};
-  }
-}
-const TIMEOUT = 99_999;
-function setup() {
-  const remote = new FakeRemote();
-  const local = new MemRepo();
-  const storage = new MemStorage();
-  const timers: { fn: () => void; ms: number }[] = [];
-  const repo = new ResilientRepository(remote, local, new PendingQueue(storage), {
-    timeoutMs: TIMEOUT,
-    attempts: 3,
-    backoffMs: 10,
-    sleep: async () => {},
-    schedule: (fn, ms) => void timers.push({ fn, ms }),
-  });
-  /** Fire pending reconnect timers (not the per-request timeouts). */
-  const fireReconnect = async () => {
-    const due = timers.filter((t) => t.ms !== TIMEOUT);
-    timers.length = 0;
-    due.forEach((t) => t.fn());
-    await new Promise((r) => setTimeout(r, 0));
-    await repo.flush();
+
+test("local repository: save then peek/load returns the same value", async () => {
+  const repo = new LocalStorageRepository(new MemStorage());
+  assert.equal(repo.peek("loop"), null);
+  const value = { rounds: [] } as never;
+  await repo.save("loop", value);
+  assert.deepEqual(repo.peek("loop"), value);
+  assert.deepEqual(await repo.load("loop"), value);
+  assert.equal(repo.peek("actions"), null, "collections are independent");
+});
+
+test("local repository: corrupt JSON and missing storage fall back to null", async () => {
+  const s = new MemStorage();
+  s.setItem("brecha.actions.v1", "{not json");
+  assert.equal(new LocalStorageRepository(s).peek("actions"), null);
+  const none = new LocalStorageRepository(null);
+  await none.save("actions", [] as never); // must not throw
+  assert.equal(none.peek("actions"), null);
+});
+
+test("local repository: a throwing storage never breaks save", async () => {
+  const full = {
+    getItem: () => null,
+    setItem: () => {
+      throw new Error("quota");
+    },
   };
-  return { remote, local, storage, repo, fireReconnect };
+  await new LocalStorageRepository(full).save("actions", [] as never);
+});
+
+/* ---------- read-only API client ---------- */
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
+
+const META = { source: "snapshot", generated_at: "2026-12-17T10:00:00+00:00", query_ms: 3, cache_ttl_s: 900 };
+const BODIES: Record<string, unknown> = {
+  "/data/app": { impact_total: [{ n: 1 }], meta: META },
+  "/data/kpis": { overall: {}, weekly: [], catalogue: {}, meta: { ...META, query_ms: 4 } },
+  "/data/demo-loop": { weeks: [], meta: META },
+};
+
+function recorder(handler: (path: string) => Response) {
+  const calls: { url: string; method: string | undefined; body: unknown }[] = [];
+  const fetchFn = ((url: string, init?: RequestInit) => {
+    calls.push({ url, method: init?.method, body: init?.body });
+    return Promise.resolve(handler(url.replace(/^.*\/api\/v1/, "").replace(/\?.*$/, "")));
+  }) as typeof fetch;
+  return { calls, fetchFn };
 }
-const loopA = { loops: {}, log: [] } as unknown as Collections["loop"];
-const actionsA = [{ id: "a1" }] as unknown as Collections["actions"];
-const actionsB = [{ id: "a1" }, { id: "a2" }] as unknown as Collections["actions"];
 
-/* ---------- fallback and queue ---------- */
-test("starts waking, goes online, reads from the server and mirrors locally", async () => {
-  const { remote, local, repo } = setup();
-  assert.equal(repo.getStatus().state, "waking");
-  remote.data.set("loop", loopA);
-  const v = await repo.load("loop");
-  assert.equal(v, loopA);
-  assert.equal(repo.getStatus().state, "online");
-  assert.equal(local.data.get("loop"), loopA);
+test("apiBase normalizes the configured URL", () => {
+  assert.equal(apiBase("http://127.0.0.1:8000"), "http://127.0.0.1:8000/api/v1");
+  assert.equal(apiBase("http://127.0.0.1:8000/"), "http://127.0.0.1:8000/api/v1");
+  assert.equal(apiBase("http://h/api/v1/"), "http://h/api/v1");
 });
 
-test("server down: falls back to local, goes offline, write is kept and queued", async () => {
-  const { remote, local, storage, repo } = setup();
-  remote.up = false;
-  local.data.set("actions", actionsA);
-  assert.equal(await repo.load("actions"), actionsA);
-  assert.equal(repo.getStatus().state, "offline");
-
-  await repo.save("actions", actionsB);
-  assert.equal(local.data.get("actions"), actionsB, "local mirror updated first");
-  assert.equal(remote.saves.length, 0);
-  assert.equal(repo.getStatus().pending, 1);
-  assert.ok(storage.getItem("brecha.pending.v1"), "queue persisted for reloads");
-  // A fresh queue on the same storage (page reload) still has the write.
-  assert.deepEqual(new PendingQueue(storage).get("actions"), actionsB);
+test("stripMeta removes meta and keeps the rest untouched", () => {
+  const { rest, meta } = stripMeta({ a: 1, meta: META });
+  assert.deepEqual(rest, { a: 1 });
+  assert.equal(meta?.source, "snapshot");
+  assert.equal(stripMeta({ a: 1 }).meta, null);
 });
 
-test("queued writes are flushed (latest snapshot only) when the server returns", async () => {
-  const { remote, storage, repo, fireReconnect } = setup();
-  remote.up = false;
-  await repo.load("actions");
-  await repo.save("actions", actionsA);
-  await repo.save("actions", actionsB);
-  let changed = 0;
-  repo.watch("actions", () => changed++);
-
-  remote.up = true;
-  await fireReconnect();
-  assert.equal(repo.getStatus().state, "online");
-  assert.equal(remote.saves.length, 1, "coalesced to the latest snapshot");
-  assert.equal(remote.saves[0].v, actionsB);
-  assert.equal(repo.getStatus().pending, 0);
-  assert.equal(storage.getItem("brecha.pending.v1"), null);
-  assert.equal(changed, 1, "stores are told to re-read after syncing");
+test("fetchData: three GETs, meta stripped, query time summed", async () => {
+  const { calls, fetchFn } = recorder((p) => json(BODIES[p]));
+  const r = await fetchData("http://x:8000", { fetchFn });
+  assert.equal(calls.length, 3);
+  assert.ok(calls.every((c) => c.method === "GET" && c.body === undefined));
+  assert.ok(!("meta" in (r.app as object)) && !("meta" in (r.kpis as object)));
+  assert.equal(r.meta.source, "snapshot");
+  assert.equal(r.queryMs, 3 + 4 + 3);
 });
 
-test("a failed write while online is not lost and retried later", async () => {
-  const { remote, repo, fireReconnect } = setup();
-  await repo.load("loop");
-  assert.equal(repo.getStatus().state, "online");
-  remote.up = false;
-  await repo.save("loop", loopA);
-  assert.equal(repo.getStatus().state, "offline");
-  assert.equal(repo.getStatus().pending, 1);
-  await fireReconnect(); // still down
-  assert.equal(repo.getStatus().pending, 1);
-  remote.up = true;
-  await fireReconnect();
-  assert.equal(remote.data.get("loop"), loopA);
-  assert.equal(repo.getStatus().pending, 0);
+test("fetchData rejects on HTTP error and on a malformed payload", async () => {
+  const down = recorder(() => json({ detail: "nope" }, 503));
+  await assert.rejects(fetchData("http://x", { fetchFn: down.fetchFn }), ApiError);
+  const bad = recorder((p) => json(p === "/data/app" ? { meta: META } : BODIES[p]));
+  await assert.rejects(fetchData("http://x", { fetchFn: bad.fetchFn }), /inválida/);
 });
 
-test("pending local writes reach the server before it is read back", async () => {
-  const { remote, repo } = setup();
-  remote.up = false;
-  await repo.load("actions");
-  await repo.save("actions", actionsB);
-  remote.up = true;
-  remote.data.set("actions", actionsA); // stale server copy
-  await repo.reconnect();
-  assert.equal(await repo.load("actions"), actionsB);
+test("fetchData aborts on timeout", async () => {
+  const fetchFn = ((_u: string, init?: RequestInit) =>
+    new Promise((_, reject) =>
+      init?.signal?.addEventListener("abort", () => reject(new DOMException("a", "AbortError"))),
+    )) as typeof fetch;
+  await assert.rejects(fetchData("http://x", { fetchFn, timeoutMs: 20 }), { name: "AbortError" });
+});
+
+test("fetchVerify sends a GET with the query and strips meta", async () => {
+  const { calls, fetchFn } = recorder(() => json({ schema: "brecha.compare.v1", verdict: "empeora", meta: META }));
+  const r = await fetchVerify(
+    "http://x",
+    { kpi: "relevo_return_min", base_start: "2026-08-15", base_end: "2026-08-30", new_start: "2026-08-31", new_end: "2026-09-14" },
+    { fetchFn },
+  );
+  assert.equal(calls[0]?.method, "GET");
+  assert.match(calls[0]?.url ?? "", /\/verify\?kpi=relevo_return_min&base_start=2026-08-15/);
+  assert.ok(!("meta" in (r.comparison as object)));
+});
+
+test("verify errors map to clear Spanish messages", () => {
+  assert.match(verifyErrorMessage(new ApiError(409, "")), /periodos guardados/);
+  assert.match(verifyErrorMessage(new ApiError(422, "bad date")), /no son válidos \(bad date\)/);
+  assert.match(verifyErrorMessage(new ApiError(503, "")), /no puede leer la base/);
+  assert.match(verifyErrorMessage(new TypeError("fetch failed")), /No se pudo conectar/);
 });

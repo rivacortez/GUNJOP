@@ -1,5 +1,15 @@
-import { PageHead } from "../components/ui";
-import { PROCESSING_NOTE } from "../repo";
+import type { ReactNode } from "react";
+import { Callout, PageHead } from "../components/brecha";
+import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { PROCESSING_NOTE, STORAGE_NOTE } from "../repo";
 import { STAGES } from "../domain/loop";
 
 const CONTRAST: [string, string][] = [
@@ -47,17 +57,38 @@ const CRITERIA = [
   "0 resultados presentados sin evidencia.",
 ];
 
+/** An unframed page section: heading + prose-width body. */
+function Section({
+  id,
+  title,
+  intro,
+  children,
+}: {
+  id: string;
+  title: string;
+  intro?: ReactNode;
+  children: ReactNode;
+}) {
+  return (
+    <section aria-labelledby={id} className="grid gap-3 border-t pt-6">
+      <h2 id={id}>{title}</h2>
+      {intro && <p className="sub max-w-[70ch]">{intro}</p>}
+      {children}
+    </section>
+  );
+}
+
 export default function About() {
   return (
-    <>
+    <div className="grid gap-8">
       <PageHead
         eyebrow="Acerca de"
         title="brecha."
         lede="Lo que tu operación no ve, también le cuesta."
       />
 
-      <section className="card identity" aria-label="Identidad">
-        <dl className="qa">
+      <Section id="what" title="Qué es brecha.">
+        <dl className="qa max-w-[70ch]">
           <dt>Propósito</dt>
           <dd>
             Convertir conocimiento operacional oculto en decisiones accionables
@@ -76,103 +107,113 @@ export default function About() {
           <dt>Unidad fundamental</dt>
           <dd>La decisión operacional, no el indicador.</dd>
         </dl>
-      </section>
+      </Section>
 
-      <section className="card stack" aria-labelledby="loop">
-        <h2 id="loop">El ciclo cerrado</h2>
+      <Section
+        id="loop"
+        title="El ciclo cerrado"
+        intro="Cada decisión recorre las seis etapas. Una intervención que no funcionó también se registra como aprendizaje y abre una nueva vuelta."
+      >
         <ol className="loop" aria-label="Etapas del ciclo">
           {STAGES.map((s) => (
             <li key={s.id}>{s.short}</li>
           ))}
           <li className="back">y de vuelta a Descubrir</li>
         </ol>
-        <p className="sub">
-          Cada decisión recorre las seis etapas. Una intervención que no
-          funcionó también se registra como aprendizaje y abre una nueva vuelta.
-        </p>
-      </section>
+      </Section>
 
-      <section className="card stack" aria-labelledby="vs">
-        <h2 id="vs">Dashboard tradicional frente a Brecha</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Dashboard tradicional</th>
-                <th scope="col">Brecha</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Section id="data" title="Privacidad y autoría de los datos">
+        <dl className="qa max-w-[70ch]">
+          <dt>Tus archivos</dt>
+          <dd>
+            Los archivos que cargas se procesan en este navegador y sus filas no
+            se envían a ningún servidor.
+          </dd>
+          <dt>Procesamiento</dt>
+          <dd>{PROCESSING_NOTE}</dd>
+          <dt>Tus decisiones</dt>
+          <dd>{STORAGE_NOTE}</dd>
+          <dt>Origen de los datos</dt>
+          <dd>
+            El análisis usó una base de datos de acceso de solo lectura. La app
+            contiene datos agregados, sin nombres de operadores ni filas crudas.
+          </dd>
+          <dt>Alcance</dt>
+          <dd>
+            Vista conceptual con datos históricos, sin conexión a una operación
+            activa. Sin chatbot ni modelos predictivos: los escenarios son
+            extrapolaciones lineales, marcadas como tales.
+          </dd>
+        </dl>
+        <Callout className="max-w-[70ch]">
+          <strong>Autoría de los datos.</strong> Datos agregados; su publicación
+          está sujeta a autorización del titular de los datos.
+        </Callout>
+      </Section>
+
+      <Section id="vs" title="Dashboard tradicional frente a Brecha">
+        <div className="table-wrap max-w-4xl">
+          <Table>
+            <TableCaption className="sr-only">
+              Dashboard tradicional frente a Brecha
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Dashboard tradicional</TableHead>
+                <TableHead scope="col">Brecha</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {CONTRAST.map(([a, b]) => (
-                <tr key={a}>
-                  <td>{a}</td>
-                  <td>{b}</td>
-                </tr>
+                <TableRow key={a}>
+                  <TableCell className="whitespace-normal text-muted-foreground">
+                    {a}
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{b}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-      </section>
+      </Section>
 
-      <section className="card stack" aria-labelledby="map">
-        <h2 id="map">Solicitud de GUNJOP → Entregable</h2>
-        <div className="table-wrap">
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Solicitud</th>
-                <th scope="col">Entregable</th>
-              </tr>
-            </thead>
-            <tbody>
+      <Section id="map" title="Solicitud de GUNJOP → Entregable">
+        <div className="table-wrap max-w-4xl">
+          <Table>
+            <TableCaption className="sr-only">
+              Solicitud de GUNJOP y entregable correspondiente
+            </TableCaption>
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Solicitud</TableHead>
+                <TableHead scope="col">Entregable</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {MAPPING.map(([a, b]) => (
-                <tr key={a}>
-                  <td>
+                <TableRow key={a}>
+                  <TableCell className="w-2/5 align-top whitespace-normal">
                     <strong>{a}</strong>
-                  </td>
-                  <td>{b}</td>
-                </tr>
+                  </TableCell>
+                  <TableCell className="whitespace-normal">{b}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         </div>
-      </section>
+      </Section>
 
-      <section className="card stack" aria-labelledby="crit">
-        <h2 id="crit">Criterios de éxito</h2>
-        <p className="sub">
-          Metas propuestas para una prueba de usabilidad con profesionales de la
-          operación. Son metas, no resultados: la prueba aún no se ha hecho
-          (protocolo en docs/usability-test.md).
-        </p>
-        <ul className="plain">
+      <Section
+        id="crit"
+        title="Criterios de éxito"
+        intro="Metas propuestas para una prueba de usabilidad con profesionales de la operación. Son metas, no resultados: la prueba aún no se ha hecho (protocolo en docs/usability-test.md)."
+      >
+        <ul className="plain max-w-[70ch] list-disc">
           {CRITERIA.map((c) => (
             <li key={c}>{c}</li>
           ))}
         </ul>
-      </section>
-
-      <section className="card stack" aria-labelledby="data">
-        <h2 id="data">Datos y privacidad</h2>
-        <ul className="plain">
-          <li>
-            Datos agregados; su publicación está sujeta a autorización del
-            titular de los datos.
-          </li>
-          <li>
-            {PROCESSING_NOTE} Los archivos que cargas se procesan en este
-            navegador y sus filas no se envían a ningún servidor.
-          </li>
-          <li>
-            Sin nombres de operadores ni filas crudas. Vista conceptual con
-            datos históricos, sin conexión a una operación activa.
-          </li>
-          <li>
-            Sin chatbot ni modelos predictivos: los escenarios son
-            extrapolaciones lineales, marcadas como tales.
-          </li>
-        </ul>
-      </section>
-    </>
+      </Section>
+    </div>
   );
 }

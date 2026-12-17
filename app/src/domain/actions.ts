@@ -74,7 +74,7 @@ function valid(x: unknown): Action[] | null {
   return Array.isArray(x) && x.every(isAction) ? x : null;
 }
 
-// Persistence goes through the repository (localStorage today, API later).
+// Persistence goes through the repository (browser localStorage only; no write API).
 let current: Action[] = valid(repository.peek?.("actions")) ?? seedActions();
 const listeners = new Set<() => void>();
 const notify = () => listeners.forEach((l) => l());

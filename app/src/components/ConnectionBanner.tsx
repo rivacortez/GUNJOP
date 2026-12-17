@@ -1,35 +1,19 @@
-/* Server connection state, shown only in API mode (VITE_API_URL set). */
-import { useSyncExternalStore } from "react";
-import { connection } from "../repo";
-
-const noop = () => () => {};
-const none = () => null;
+/* Shown only when VITE_API_URL is set and the read-only API could not be reached:
+   the app keeps working on the data bundled with it. */
+import { CloudOff } from "lucide-react";
+import { DATA_SOURCE } from "../data";
+import { API_URL } from "../data/source";
 
 export function ConnectionBanner() {
-  const status = useSyncExternalStore(
-    connection ? connection.onStatus : noop,
-    connection ? connection.getStatus : none,
-  );
-  if (!status || status.state === "online") return null;
+  if (!API_URL || !DATA_SOURCE.error) return null;
   return (
-    <div
-      className={`conn-banner no-print ${status.state}`}
-      role="status"
-      aria-live="polite"
-    >
-      {status.state === "waking" ? (
-        <>
-          <span className="conn-dot" aria-hidden="true" /> Despertando
-          servidor… la primera conexión puede tardar hasta un minuto. Puedes
-          seguir trabajando: lo que hagas se guarda en este equipo.
-        </>
-      ) : (
-        <>
-          <span className="conn-dot" aria-hidden="true" /> Sin conexión con el
-          servidor: guardando en este equipo.
-          {status.pending > 0 && " Se sincronizará cuando vuelva la conexión."}
-        </>
-      )}
+    <div className="no-print border-b bg-muted" role="status" aria-live="polite">
+      <div className="page flex items-start gap-2 py-2 text-[13px] text-muted-foreground">
+        <CloudOff aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
+        <p>
+          No se pudo conectar con el servidor; se muestran los datos incluidos en la app.
+        </p>
+      </div>
     </div>
   );
 }

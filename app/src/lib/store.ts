@@ -1,5 +1,5 @@
-/* Tiny persisted state: hash router, theme and selected role. No dependencies. */
-import { useEffect, useState, useSyncExternalStore } from "react";
+/* Tiny persisted state: hash router and selected role. No dependencies. */
+import { useEffect, useSyncExternalStore } from "react";
 import type { RoleId } from "../domain/roles";
 
 /* ---------- hash router ---------- */
@@ -56,48 +56,6 @@ function persisted<T extends string>(
       return () => listeners.delete(l);
     },
   };
-}
-
-/* ---------- theme ---------- */
-export type ThemeMode = "auto" | "light" | "dark";
-const isTheme = (v: string): v is ThemeMode =>
-  v === "auto" || v === "light" || v === "dark";
-const themeStore = persisted<ThemeMode>("brecha.theme", "auto", isTheme);
-
-function applyTheme(mode: ThemeMode) {
-  const root = document.documentElement;
-  if (mode === "auto") root.removeAttribute("data-theme");
-  else root.setAttribute("data-theme", mode);
-}
-// "?theme=dark" in the URL wins (handy for screenshots and for sharing a view).
-const urlTheme = new URLSearchParams(window.location.search).get("theme");
-if (urlTheme && isTheme(urlTheme)) themeStore.set(urlTheme);
-applyTheme(themeStore.get());
-
-export function useTheme(): [ThemeMode, (m: ThemeMode) => void] {
-  const mode = useSyncExternalStore(themeStore.subscribe, themeStore.get);
-  return [
-    mode,
-    (m) => {
-      themeStore.set(m);
-      applyTheme(m);
-    },
-  ];
-}
-
-/** Resolved light/dark, following the OS when the mode is "auto". */
-export function useIsDark(): boolean {
-  const [mode] = useTheme();
-  const [osDark, setOsDark] = useState(
-    () => window.matchMedia("(prefers-color-scheme: dark)").matches,
-  );
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-color-scheme: dark)");
-    const on = () => setOsDark(mq.matches);
-    mq.addEventListener("change", on);
-    return () => mq.removeEventListener("change", on);
-  }, []);
-  return mode === "dark" || (mode === "auto" && osDark);
 }
 
 /* ---------- role ---------- */

@@ -1,4 +1,4 @@
-/* Current behaviour: everything stays in this browser's localStorage. */
+/* The only persistence: everything stays in this browser's localStorage. */
 import type { Collection, Collections, Repository } from "./repository";
 
 const KEYS: Record<Collection, string> = {

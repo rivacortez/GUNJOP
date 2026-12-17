@@ -2,15 +2,28 @@
    table view for every chart (ChartFrame). Colors come from CSS tokens so light
    and dark are each chosen, not inverted. */
 import {
+  Table,
+  TableBody,
+  TableCaption,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Panel,
+  Src,
+} from "./brecha";
+import {
   useId,
   useLayoutEffect,
   useRef,
   useState,
   type ReactNode,
 } from "react";
+import { Button } from "@/components/ui/button";
 import { niceTicks } from "../lib/scale";
 import type { SourceKey } from "../lib/sources";
-import { Src } from "./ui";
 
 /* ---------- shared helpers ---------- */
 function useWidth<T extends HTMLElement>(): [
@@ -62,6 +75,35 @@ function useTooltip() {
   return { show, hide, node };
 }
 
+/* One tab stop per chart: arrow keys, Home and End move between the data marks. */
+function useRoving() {
+  const [idx, setIdx] = useState(0);
+  const onKeyDown = (e: React.KeyboardEvent<SVGSVGElement>, onEscape?: () => void) => {
+    if (e.key === "Escape") {
+      onEscape?.();
+      return;
+    }
+    const keys = ["ArrowRight", "ArrowDown", "ArrowLeft", "ArrowUp", "Home", "End"];
+    if (!keys.includes(e.key)) return;
+    const marks = [...e.currentTarget.querySelectorAll<SVGElement>(".hit")];
+    const cur = marks.indexOf(document.activeElement as SVGElement);
+    if (cur < 0) return;
+    e.preventDefault();
+    const next =
+      e.key === "Home"
+        ? 0
+        : e.key === "End"
+          ? marks.length - 1
+          : Math.max(0, Math.min(marks.length - 1, cur + (e.key === "ArrowRight" || e.key === "ArrowDown" ? 1 : -1)));
+    setIdx(next);
+    marks[next]?.focus();
+  };
+  return { idx, setIdx, onKeyDown };
+}
+
+/** Display name for category labels that come from data keys ("BOTADERO_R7" -> "BOTADERO R7"). */
+const displayName = (label: string) => label.replace(/_/g, " ");
+
 /* ---------- frame: title, legend, chart/table toggle ---------- */
 export interface LegendItem {
   label: string;
@@ -82,35 +124,30 @@ export function ChartFrame(props: {
   note?: ReactNode;
   as?: "h2" | "h3";
   src?: SourceKey[];
+  /** Controls shown in the header, next to the table toggle (e.g. an indicator select). */
+  actions?: ReactNode;
 }) {
   const [view, setView] = useState<"chart" | "table">("chart");
   const id = useId();
   const H = props.as ?? "h3";
   return (
-    <section className="card stack" aria-labelledby={id}>
-      <div
-        className="row"
-        style={{ justifyContent: "space-between", alignItems: "flex-start" }}
-      >
+    <Panel role="group" aria-labelledby={id}>
+      <div className="flex flex-wrap items-start justify-between gap-2">
         <div>
           <H id={id}>{props.title}</H>
-          {props.sub && <p className="sub">{props.sub}</p>}
+          {props.sub && <div className="sub">{props.sub}</div>}
         </div>
-        <div className="seg no-print" role="group" aria-label="Vista">
-          <button
-            type="button"
-            aria-pressed={view === "chart"}
-            onClick={() => setView("chart")}
-          >
-            Gráfico
-          </button>
-          <button
-            type="button"
-            aria-pressed={view === "table"}
-            onClick={() => setView("table")}
-          >
-            Tabla
-          </button>
+        <div className="flex flex-wrap items-center gap-2">
+        {props.actions}
+        <Button
+          type="button"
+          variant="ghost"
+          size="sm"
+          className="no-print -mr-2 text-primary"
+          onClick={() => setView(view === "chart" ? "table" : "chart")}
+        >
+          {view === "chart" ? "Ver tabla" : "Ver gráfico"}
+        </Button>
         </div>
       </div>
       {view === "chart" ? (
@@ -137,7 +174,7 @@ export function ChartFrame(props: {
       )}
       {props.note && <p className="sub">{props.note}</p>}
       {props.src && <Src k={props.src} />}
-    </section>
+    </Panel>
   );
 }
 
@@ -150,36 +187,36 @@ export function DataTable({
 }) {
   return (
     <div className="table-wrap">
-      <table>
-        {caption && <caption className="sr-only">{caption}</caption>}
-        <thead>
-          <tr>
+      <Table>
+        {caption && <TableCaption className="sr-only">{caption}</TableCaption>}
+        <TableHeader>
+          <TableRow>
             {spec.columns.map((c) => (
-              <th
+              <TableHead
                 key={c.label}
                 className={c.numeric ? "n" : undefined}
                 scope="col"
               >
                 {c.label}
-              </th>
+              </TableHead>
             ))}
-          </tr>
-        </thead>
-        <tbody>
+          </TableRow>
+        </TableHeader>
+        <TableBody>
           {spec.rows.map((r, i) => (
-            <tr key={i}>
+            <TableRow key={i}>
               {r.map((v, j) => (
-                <td
+                <TableCell
                   key={j}
                   className={spec.columns[j]?.numeric ? "n" : undefined}
                 >
                   {v}
-                </td>
+                </TableCell>
               ))}
-            </tr>
+            </TableRow>
           ))}
-        </tbody>
-      </table>
+        </TableBody>
+      </Table>
     </div>
   );
 }
@@ -201,6 +238,7 @@ export function HBars(props: {
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const tip = useTooltip();
+  const roving = useRoving();
   const n = props.series.length;
   const bar = n === 1 ? 20 : 14;
   const rowH = n * bar + (n - 1) * 2 + 14;
@@ -219,8 +257,9 @@ export function HBars(props: {
       <svg
         width={width}
         height={height}
-        role="img"
+        role="group"
         aria-label={props.ariaLabel}
+        onKeyDown={(e) => roving.onKeyDown(e, tip.hide)}
       >
         {lo < 0 && (
           <line
@@ -242,9 +281,9 @@ export function HBars(props: {
                 dominantBaseline="middle"
                 textAnchor="end"
               >
-                {r.label.length > 24 && width < 500
-                  ? `${r.label.slice(0, 22)}…`
-                  : r.label}
+                {displayName(r.label).length > 24 && width < 500
+                  ? `${displayName(r.label).slice(0, 22)}…`
+                  : displayName(r.label)}
               </text>
               {r.values.map((v, j) => {
                 const y = y0 + j * (bar + 2);
@@ -282,18 +321,21 @@ export function HBars(props: {
                       width={plotW}
                       height={bar + 2}
                       fill="transparent"
-                      tabIndex={0}
-                      aria-label={`${r.label}, ${props.series[j]?.name}: ${props.format(v)}`}
+                      tabIndex={i * n + j === roving.idx ? 0 : -1}
+                      aria-label={`${displayName(r.label)}, ${props.series[j]?.name}: ${props.format(v)}`}
                       onMouseMove={(e) => tip.show(e, content)}
                       onMouseLeave={tip.hide}
-                      onFocus={(e) => tip.show(e, content)}
+                      onFocus={(e) => {
+                        roving.setIdx(i * n + j);
+                        tip.show(e, content);
+                      }}
                       onBlur={tip.hide}
                     />
                     <text
-                      x={v >= 0 ? b + 6 : a - 6}
+                      x={b + 6}
                       y={y + bar / 2}
                       dominantBaseline="middle"
-                      textAnchor={v >= 0 ? "start" : "end"}
+                      textAnchor="start"
                       className={j === 0 ? "lbl" : undefined}
                     >
                       {props.format(v)}
@@ -347,12 +389,15 @@ export function LineChart(props: {
   yMax?: number;
   /** Shade a category band (e.g. the shift-change hours). */
   highlight?: number[];
+  /** Visible text label drawn on the highlighted bands. */
+  highlightLabel?: string;
 }) {
   const [ref, width] = useWidth<HTMLDivElement>();
   const tip = useTooltip();
   const [hover, setHover] = useState<number | null>(null);
-  const height = props.height ?? 240;
-  const m = { t: 14, r: 16, b: 28, l: 52 };
+  const roving = useRoving();
+  const height = props.height ?? (props.categories.length <= 8 ? 200 : 240);
+  const m = { t: props.highlightLabel ? 26 : 14, r: 16, b: 28, l: 52 };
   const vals = props.series
     .flatMap((s) => s.values)
     .filter((v): v is number => v != null);
@@ -400,18 +445,30 @@ export function LineChart(props: {
       <svg
         width={width}
         height={height}
-        role="img"
+        role="group"
         aria-label={props.ariaLabel}
+        onKeyDown={(e) =>
+          roving.onKeyDown(e, () => {
+            setHover(null);
+            tip.hide();
+          })
+        }
       >
         {props.highlight?.map((i) => (
-          <rect
-            key={`h${i}`}
-            x={x(i) - step / 2}
-            y={m.t}
-            width={step}
-            height={plotH}
-            fill="var(--accent-wash)"
-          />
+          <g key={`h${i}`}>
+            <rect
+              x={x(i) - step / 2}
+              y={m.t}
+              width={step}
+              height={plotH}
+              fill="var(--accent-wash)"
+            />
+            {props.highlightLabel && (
+              <text x={x(i)} y={m.t - 8} textAnchor="middle" className="lbl">
+                {props.highlightLabel}
+              </text>
+            )}
+          </g>
         ))}
         {ticks.map((t) => (
           <g key={t}>
@@ -446,8 +503,9 @@ export function LineChart(props: {
             x2={x(hover)}
             y1={m.t}
             y2={m.t + plotH}
-            stroke="var(--axis)"
+            stroke="var(--foreground)"
             strokeWidth={1}
+            strokeOpacity={0.5}
           />
         )}
         {props.reference && refLine(props.reference, false)}
@@ -463,8 +521,22 @@ export function LineChart(props: {
             d += `${pen ? "L" : "M"}${x(i)},${y(v)}`;
             pen = true;
           });
+          let last = -1;
+          s.values.forEach((v, i) => {
+            if (v != null) last = i;
+          });
           return (
             <g key={s.name}>
+              {props.series.length > 1 && last >= 0 && (
+                <text
+                  x={x(last)}
+                  y={y(s.values[last]!) - 11}
+                  textAnchor={last === n - 1 ? "end" : "middle"}
+                  className="lbl"
+                >
+                  {s.name}
+                </text>
+              )}
               <path
                 d={d}
                 fill="none"
@@ -480,7 +552,7 @@ export function LineChart(props: {
                     key={i}
                     cx={x(i)}
                     cy={y(v)}
-                    r={hover === i ? 5 : n > 16 ? 0 : 3.5}
+                    r={hover === i ? 6 : 4}
                     fill={props.hollow?.[i] ? "var(--surface-1)" : s.color}
                     stroke={s.color}
                     strokeWidth={2}
@@ -518,7 +590,7 @@ export function LineChart(props: {
               width={step}
               height={plotH}
               fill="transparent"
-              tabIndex={0}
+              tabIndex={i === roving.idx ? 0 : -1}
               aria-label={label}
               onMouseMove={(e) => {
                 setHover(i);
@@ -529,6 +601,7 @@ export function LineChart(props: {
                 tip.hide();
               }}
               onFocus={(e) => {
+                roving.setIdx(i);
                 setHover(i);
                 tip.show(e, content);
               }}
@@ -541,34 +614,6 @@ export function LineChart(props: {
         })}
       </svg>
       {tip.node}
-    </div>
-  );
-}
-
-/* ---------- meter: part of a ceiling ---------- */
-export function Meter(props: {
-  value: number;
-  max: number;
-  label: string;
-  color?: string;
-}) {
-  const pct = Math.max(0, Math.min(1, props.value / (props.max || 1)));
-  return (
-    <div
-      className="meter"
-      role="meter"
-      aria-valuemin={0}
-      aria-valuemax={props.max}
-      aria-valuenow={Math.round(props.value)}
-      aria-label={props.label}
-    >
-      <div
-        className="meter-fill"
-        style={{
-          width: `${pct * 100}%`,
-          background: props.color ?? "var(--series-1)",
-        }}
-      />
     </div>
   );
 }

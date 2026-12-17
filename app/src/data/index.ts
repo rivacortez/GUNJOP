@@ -1,11 +1,14 @@
 /* Data-access module: the ONLY place that reads static datasets — publish-safe
    aggregates (analysis/build_app_data.py), baseline KPIs (analysis/verify.py) and
-   the retrospective demo (app/scripts/build_demo.mts). They are bundled today, so
-   the app needs no network. To serve them later from public/data or the API,
-   change the imports below to fetches; pages and domain code import from here only. */
-import appDataJson from "./app-data.json";
-import baselineJson from "./kpis_baseline.json";
-import demoJson from "./demo_loop.json";
+   the retrospective demo (app/scripts/build_demo.mts).
+   Source: bundled JSON by default; with VITE_API_URL, the read-only API (/data/*).
+   main.tsx awaits initData() (data/source.ts) BEFORE importing the app, so the
+   constants below are evaluated once, synchronously, over the final payload.
+   Pages and domain code import from here only. */
+import { DATA_SOURCE, initData, payload } from "./source";
+
+export { DATA_SOURCE, initData };
+export type { DataSource } from "./source";
 
 export type Num = number;
 
@@ -167,8 +170,8 @@ export interface KpiResult {
   catalogue: Record<KpiId, KpiDef>;
 }
 
-export const data = appDataJson as unknown as AppData;
-export const baseline = baselineJson as unknown as KpiResult;
+export const data = payload.app as AppData;
+export const baseline = payload.kpis as KpiResult;
 
 export const total = data.impact_total[0] as ImpactRow;
 export const fuel = data.fuel_vs_payload;
@@ -239,12 +242,12 @@ export const ore = (() => {
 })();
 
 export const unregisteredShareOfReal = (100 * total.gap_t) / total.real_t;
-export const PERIOD_LABEL = "15 de agosto – 15 de setiembre de 2026";
+export const PERIOD_LABEL = "15 de agosto – 14 de setiembre de 2026";
 export const PERIOD_DAYS = 31;
 export const N_TRUCKS = 6;
 
 /** Retrospective demo results (raw shape; typed where it is used). */
-export const demoLoop: unknown = demoJson;
+export const demoLoop: unknown = payload.demo;
 
 /* Ranking correlations (Spearman, register rank vs scale rank), computed from the
    published rankings. Not the trip-level register-vs-scale correlation (−0.63). */

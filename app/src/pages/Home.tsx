@@ -1,15 +1,18 @@
 /* Home. Design principle: "El usuario no necesita convertirse en analista para
    mejorar su operación." The role changes the whole screen: its question, its
    numbers, what to do and its next action. Statistics stay one click below. */
+import { ArrowRight } from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { cn } from "@/lib/utils";
 import {
-  Badge,
-  CertaintyBadge,
+  Certainty,
   PageHead,
-  PriorityBadge,
+  Panel,
+  Severity,
   Src,
-  Tile,
-} from "../components/ui";
-import { shift, total, unregisteredShareOfReal } from "../data";
+  Status,
+} from "../components/brecha";
+import { PERIOD_LABEL, shift, total, unregisteredShareOfReal } from "../data";
 import { indicatorText, useActions } from "../domain/actions";
 import { CASES, caseById, priorityScore, type CaseId } from "../domain/cases";
 import {
@@ -25,36 +28,75 @@ import {
   useLoop,
   type LoopState,
 } from "../domain/loop";
-import { ROLES, roleById, type RoleId } from "../domain/roles";
+import { roleById, type RoleId } from "../domain/roles";
 import { kt, pct1 } from "../lib/format";
 import { useRole } from "../lib/store";
 
+type Prio = NonNullable<ReturnType<typeof caseById>>["priority"];
+type Cert = NonNullable<ReturnType<typeof caseById>>["certainty"];
+type StatusTone = React.ComponentProps<typeof Status>["tone"];
+
+const SEVERITY: Record<Prio, 1 | 2 | 3 | 4> = {
+  critical: 4,
+  serious: 3,
+  warning: 2,
+  neutral: 1,
+};
+const CERTAINTY_LEVEL: Record<Cert, 1 | 2 | 3> = {
+  alta: 3,
+  media: 2,
+  condicionada: 1,
+};
+const RAIL: Record<Prio, string> = {
+  critical: "bg-critical",
+  serious: "bg-serious",
+  warning: "bg-warning",
+  neutral: "bg-axis",
+};
+
 export default function Home() {
-  const [role, setRole] = useRole();
+  const [role] = useRole();
+  return role === "todos" ? <AllHome /> : <RoleScreen role={role} />;
+}
+
+/** Headline figures: big numbers, no box per number. */
+function HeroStrip({
+  figures,
+  note,
+}: {
+  figures: {
+    label: string;
+    value: string;
+    note?: string;
+    bar?: { pct: number; color: string };
+  }[];
+  note?: React.ReactNode;
+}) {
   return (
-    <>
-      <div
-        className="role-switch no-print"
-        role="group"
-        aria-label="Ver la operación como"
-      >
-        {[{ id: "todos" as const, short: "Todos" }, ...ROLES].map((r) => (
-          <button
-            key={r.id}
-            type="button"
-            className="chip"
-            aria-pressed={role === r.id}
-            onClick={() => setRole(r.id)}
-          >
-            {r.short}
-          </button>
+    <div className="grid gap-5">
+      <div className="grid gap-x-8 gap-y-5 sm:grid-cols-2">
+        {figures.map((f) => (
+          <div key={f.label} className="min-w-0">
+            <div className="text-sm text-muted-foreground">{f.label}</div>
+            <div className="hero-number mt-1">{f.value}</div>
+            {f.bar && (
+              <div className="bar-track" aria-hidden="true">
+                <div
+                  className="bar-fill"
+                  style={{ width: `${f.bar.pct}%`, background: f.bar.color }}
+                />
+              </div>
+            )}
+            {f.note && (
+              <p className="mt-2 max-w-[44ch] text-sm text-muted-foreground">
+                {f.note}
+              </p>
+            )}
+          </div>
         ))}
       </div>
-      {role === "todos" ? <AllHome /> : <RoleScreen role={role} />}
-      <p className="small muted">
-        Demostración conceptual con datos históricos.
-      </p>
-    </>
+      {note}
+    </div>
   );
 }
 
@@ -69,88 +111,219 @@ function AllHome() {
     .sort((a, b) => priorityScore(b) - priorityScore(a))
     .map((c) => c.id);
   return (
-    <>
+    <div className="grid gap-8">
       <PageHead
-        eyebrow="brecha. · Lo que tu operación no ve, también le cuesta."
+        eyebrow="Decisiones pendientes"
         title={`Tu operación tiene ${pending.length} ${pending.length === 1 ? "situación que requiere" : "situaciones que requieren"} una decisión`}
-        lede="Cada situación trae una pregunta, una decisión recomendada y la evidencia para tomarla. Elige tu rol arriba para ver solo lo que te toca."
+        lede="Cada situación trae una pregunta, una decisión recomendada y la evidencia para tomarla. Elige tu rol arriba, en «Ver como», para ver solo lo que te toca."
       />
-      <section className="tiles" aria-label="Cifras clave">
-        <Tile
-          k="Brecha de medición"
-          v={kt(total.gap_t)}
-          d={`tonelaje por conciliar · ${pct1(unregisteredShareOfReal)} del tonelaje medido por las balanzas`}
-          tone="critical"
-          src={["impact"]}
+      <section aria-label="Cifras clave" className="grid gap-3">
+        <HeroStrip
+          figures={[
+            {
+              label: "Brecha de medición",
+              value: kt(total.gap_t),
+              note: `tonelaje por conciliar · ${pct1(unregisteredShareOfReal)} del tonelaje medido por las balanzas`,
+            },
+            {
+              label: "Oportunidad productiva",
+              value: `hasta ${kt(shift.lost_real_t_month)}`,
+              note: "potencial teórico mensual en los cambios de guardia (techo, no promesa)",
+            },
+          ]}
         />
-        <Tile
-          k="Oportunidad productiva"
-          v={`hasta ${kt(shift.lost_real_t_month)}`}
-          d="potencial teórico mensual en los cambios de guardia (techo, no promesa)"
-          tone="serious"
-          src={["shift"]}
-        />
+        <p className="text-sm text-muted-foreground">
+          Datos históricos, {PERIOD_LABEL}.
+        </p>
+        <Src k={["impact", "shift"]} />
       </section>
-      <section
-        className="case-list"
-        aria-label="Decisiones pendientes, por prioridad"
-      >
-        {ordered.map((id, i) => (
-          <DecisionCard key={id} caseId={id} rank={i + 1} loop={loops[id]} />
-        ))}
-      </section>
-    </>
+      <Decisions ids={ordered} loops={loops} ranked level={2} leadPrimary />
+    </div>
   );
 }
 
-export function DecisionCard({
+function stateOf(loop?: LoopState): { tone: StatusTone; text: string } {
+  const v = loop?.decision?.verdict;
+  if (!v) return { tone: "warning", text: "Decisión pendiente" };
+  return {
+    tone: v === "aprobar" ? "good" : v === "rechazar" ? "neutral" : "warning",
+    text: `Decisión: ${DECISION_LABEL[v].toLowerCase()}`,
+  };
+}
+
+/** First decision as a lead block; the rest as compact ruled rows. */
+function Decisions({
+  ids,
+  loops,
+  ranked,
+  level,
+  leadPrimary,
+}: {
+  ids: CaseId[];
+  loops: Record<string, LoopState | undefined>;
+  ranked?: boolean;
+  level: 2 | 3;
+  leadPrimary?: boolean;
+}) {
+  const [first, ...rest] = ids;
+  if (!first) return null;
+  const H = level === 2 ? "h2" : "h3";
+  return (
+    <section
+      aria-label="Decisiones pendientes, por prioridad"
+      className="grid gap-4"
+    >
+      <LeadDecision
+        caseId={first}
+        loop={loops[first]}
+        H={H}
+        rank={ranked ? 1 : undefined}
+        primary={leadPrimary}
+      />
+      {rest.length > 0 && (
+        <ul className="m-0 list-none divide-y rounded-xl border bg-card p-0">
+          {rest.map((id, i) => (
+            <DecisionRow
+              key={id}
+              caseId={id}
+              loop={loops[id]}
+              H={H}
+              rank={ranked ? i + 2 : undefined}
+            />
+          ))}
+        </ul>
+      )}
+    </section>
+  );
+}
+
+function LeadDecision({
   caseId,
-  rank,
   loop,
+  H,
+  rank,
+  primary,
 }: {
   caseId: CaseId;
-  rank?: number;
   loop?: LoopState;
+  H: "h2" | "h3";
+  rank?: number;
+  primary?: boolean;
 }) {
   const c = caseById(caseId)!;
   const d = decisionFor(caseId);
   const stage = STAGES.find((s) => s.id === currentStage(loop));
+  const st = stateOf(loop);
+  const cta = loop?.decision ? "Continuar" : "Tomar la decisión";
   return (
-    <a href={`#/decision/${caseId}`} className="case-card">
-      <span className={`rail ${c.priority}`} aria-hidden="true" />
-      <div className="body">
-        <div className="row small">
-          {rank != null && <span className="muted">#{rank}</span>}
-          <PriorityBadge priority={c.priority} label={c.priorityLabel} />
-          <CertaintyBadge certainty={c.certainty} />
-          {loop?.decision ? (
-            <Badge
-              tone={
-                loop.decision.verdict === "aprobar"
-                  ? "good"
-                  : loop.decision.verdict === "rechazar"
-                    ? "neutral"
-                    : "warning"
-              }
-            >
-              Decisión: {DECISION_LABEL[loop.decision.verdict].toLowerCase()}
-            </Badge>
-          ) : (
-            <Badge tone="warning">Decisión pendiente</Badge>
+    <article className="relative grid gap-x-8 gap-y-4 overflow-hidden rounded-xl border bg-card py-5 pr-5 pl-7 md:grid-cols-[minmax(0,1fr)_auto]">
+      <span
+        aria-hidden="true"
+        className={cn("absolute inset-y-0 left-0 w-1.5", RAIL[c.priority])}
+      />
+      <div className="grid min-w-0 content-start gap-3">
+        <div className="flex flex-wrap items-center gap-x-4 gap-y-1">
+          {rank != null && (
+            <span className="text-sm font-semibold text-muted-foreground">
+              Prioridad #{rank}
+            </span>
           )}
-          <span className="muted">Etapa: {stage?.label}</span>
+          <Severity level={SEVERITY[c.priority]} label={c.priorityLabel} />
+          <Certainty level={CERTAINTY_LEVEL[c.certainty]} />
+          <Status tone={st.tone}>{st.text}</Status>
         </div>
-        <h2>{d.question}</h2>
-        <p>
+        <H className="max-w-[40ch] text-xl">
+          <a
+            href={`#/decision/${caseId}`}
+            className="text-foreground no-underline hover:underline"
+          >
+            {d.question}
+          </a>
+        </H>
+        <p className="max-w-[68ch]">
           <strong>Decisión recomendada:</strong> {d.recommendation}.
         </p>
-        <p className="small muted">{d.answers.saber}</p>
+        <p className="max-w-[68ch] text-sm text-muted-foreground">
+          {d.answers.saber}
+        </p>
       </div>
-      <div className="metric">
-        <div className="v">{c.headline.value}</div>
-        <div className="k">{c.headline.label}</div>
+      <div className="tnum md:max-w-[240px] md:text-right">
+        <div className="hero-number">{c.headline.value}</div>
+        <div className="mt-1 text-sm text-muted-foreground">
+          {c.headline.label}
+        </div>
       </div>
-    </a>
+      <div className="flex flex-wrap items-center gap-3 md:col-span-2">
+        <Button asChild variant={primary ? "default" : "outline"}>
+          <a href={`#/decision/${caseId}`} aria-label={`${cta}: ${d.question}`}>
+            {cta}
+            <ArrowRight aria-hidden="true" />
+          </a>
+        </Button>
+        <span className="text-sm text-muted-foreground">
+          Etapa: {stage?.label}
+        </span>
+      </div>
+    </article>
+  );
+}
+
+function DecisionRow({
+  caseId,
+  loop,
+  H,
+  rank,
+}: {
+  caseId: CaseId;
+  loop?: LoopState;
+  H: "h2" | "h3";
+  rank?: number;
+}) {
+  const c = caseById(caseId)!;
+  const d = decisionFor(caseId);
+  const st = stateOf(loop);
+  return (
+    <li className="relative grid gap-x-6 gap-y-2 py-4 pr-4 pl-6 md:grid-cols-[2rem_minmax(0,1fr)_150px_170px_auto] md:items-center">
+      <span
+        aria-hidden="true"
+        className={cn(
+          "absolute inset-y-3 left-0 w-1 rounded-r",
+          RAIL[c.priority],
+        )}
+      />
+      <span className="text-sm font-semibold text-muted-foreground">
+        {rank != null ? `#${rank}` : ""}
+      </span>
+      <div className="min-w-0">
+        <H className="text-base font-semibold">
+          <a
+            href={`#/decision/${caseId}`}
+            className="text-foreground no-underline hover:underline"
+          >
+            {d.question}
+          </a>
+        </H>
+        <p className="mt-0.5 max-w-[60ch] text-sm text-muted-foreground">
+          {d.recommendation}.
+        </p>
+      </div>
+      <div className="tnum md:text-right">
+        <div className="text-lg font-semibold">{c.headline.value}</div>
+        <div className="line-clamp-2 text-xs text-muted-foreground">
+          {c.headline.label}
+        </div>
+      </div>
+      <div className="grid gap-1">
+        <Severity level={SEVERITY[c.priority]} label={c.priorityLabel} />
+        <Status tone={st.tone}>{st.text}</Status>
+      </div>
+      <Button asChild variant="outline" size="sm">
+        <a href={`#/decision/${caseId}`} aria-label={`Abrir: ${d.question}`}>
+          Abrir
+          <ArrowRight aria-hidden="true" />
+        </a>
+      </Button>
+    </li>
   );
 }
 
@@ -168,72 +341,75 @@ function RoleScreen({ role }: { role: RoleId }) {
     )
     .sort((a, b) => rank(a.caseId) - rank(b.caseId))[0];
   const max = Math.max(...h.numbers.map((n) => n.value));
+  const qa: [string, React.ReactNode][] = [
+    ["Por qué importa", h.why],
+    ["Qué hacer", h.todo],
+    ["Cómo medirlo", h.howKnow],
+    [
+      "Qué falta saber",
+      <>
+        {caseById(h.primary)?.unknowns[0]}{" "}
+        <a href={`#/decision/${h.primary}?etapa=demostracion`}>
+          Ver la evidencia y su respaldo →
+        </a>
+      </>,
+    ],
+  ];
   return (
-    <>
+    <div className="grid gap-8">
       <PageHead
         eyebrow={`${roleById(role).name} · ${roleById(role).question}`}
         title={h.title}
       />
-      <section className="card role-hero" aria-label="Lo que importa">
-        <div className="role-numbers">
-          {h.numbers.map((n, i) => (
-            <div key={n.label} className="role-number">
-              <div className="k">{n.label}</div>
-              <div
-                className="hero-number"
-                style={
-                  i === 1 && h.bars ? { color: "var(--series-2)" } : undefined
+      <section aria-label="Lo que importa" className="grid gap-5">
+        <HeroStrip
+          figures={h.numbers.map((n, i) => ({
+            label: n.label,
+            value: n.display,
+            bar: h.bars
+              ? {
+                  pct: (100 * n.value) / max,
+                  color: i === 0 ? "var(--series-1)" : "var(--series-2)",
                 }
-              >
-                {n.display}
-              </div>
-              {h.bars && (
-                <div className="bar-track" aria-hidden="true">
-                  <div
-                    className="bar-fill"
-                    style={{
-                      width: `${(100 * n.value) / max}%`,
-                      background:
-                        i === 0 ? "var(--series-1)" : "var(--series-2)",
-                    }}
-                  />
-                </div>
+              : undefined,
+          }))}
+          note={
+            <>
+              {h.numbersNote && (
+                <p className="max-w-[68ch] text-sm text-muted-foreground">
+                  {h.numbersNote}
+                </p>
               )}
+              <p className="text-sm text-muted-foreground">
+                Datos históricos, {PERIOD_LABEL}.
+              </p>
+              <Src k={h.src} />
+            </>
+          }
+        />
+        <dl className="m-0 grid gap-x-10 gap-y-5 border-t pt-5 md:grid-cols-2">
+          {qa.map(([label, text]) => (
+            <div key={label} className="max-w-[68ch]">
+              <dt className="eyebrow mb-1">{label}</dt>
+              <dd className="m-0">{text}</dd>
             </div>
           ))}
-          {h.numbersNote && <p className="small muted">{h.numbersNote}</p>}
-          <Src k={h.src} />
-        </div>
-        <dl className="qa role-qa">
-          <dt>¿Por qué debería importarte?</dt>
-          <dd>{h.why}</dd>
-          <dt>¿Qué necesitas hacer?</dt>
-          <dd>{h.todo}</dd>
-          <dt>¿Cómo sabrás si funcionó?</dt>
-          <dd>{h.howKnow}</dd>
-          <dt>¿Qué no sabemos todavía?</dt>
-          <dd>
-            {caseById(h.primary)?.unknowns[0]}{" "}
-            <a href={`#/decision/${h.primary}?etapa=demostracion`}>
-              Ver la evidencia y su respaldo →
-            </a>
-          </dd>
         </dl>
       </section>
 
-      <section className="card stack next-action" aria-labelledby="next">
+      <Panel variant="plain" aria-labelledby="next">
         <h2 id="next">Tu próxima acción recomendada</h2>
         {next ? (
           <>
             <p className="lead-action">{next.title}</p>
-            <div className="row">
-              <a
-                className="btn primary"
-                href={`#/decision/${next.caseId}?etapa=intervencion`}
-              >
-                Abrir la intervención →
-              </a>
-              <span className="small muted">
+            <div className="flex flex-wrap items-center gap-3">
+              <Button asChild>
+                <a href={`#/decision/${next.caseId}?etapa=intervencion`}>
+                  Abrir la intervención
+                  <ArrowRight aria-hidden="true" />
+                </a>
+              </Button>
+              <span className="text-sm text-muted-foreground">
                 Parte de: {decisionFor(next.caseId).question} · indicador:{" "}
                 {indicatorText(next)}
               </span>
@@ -247,14 +423,12 @@ function RoleScreen({ role }: { role: RoleId }) {
             </a>
           </p>
         )}
-      </section>
+      </Panel>
 
-      <section className="case-list" aria-label="Tus decisiones">
+      <div className="grid gap-4 border-t pt-6">
         <h2>Tus decisiones</h2>
-        {h.focus.map((id) => (
-          <DecisionCard key={id} caseId={id} loop={loops[id]} />
-        ))}
-      </section>
-    </>
+        <Decisions ids={h.focus} loops={loops} level={3} />
+      </div>
+    </div>
   );
 }

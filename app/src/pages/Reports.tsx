@@ -1,13 +1,45 @@
 /* Deterministic one-page brief per role: same data, same template, no generated prose. */
-import { PageHead } from "../components/ui";
+import { Button } from "@/components/ui/button";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import {
+  Panel,
+  PageHead,
+  Status,
+  Tile,
+  type Tone,
+} from "../components/brecha";
 import { PERIOD_LABEL, baseline, catalogue, type KpiId } from "../data";
-import { indicatorText, stateLabel, useActions } from "../domain/actions";
+import {
+  indicatorText,
+  stateLabel,
+  useActions,
+  type ActionState,
+} from "../domain/actions";
 import { caseById } from "../domain/cases";
 import { ROLE_HOME, decisionFor } from "../domain/decisions";
-import { DECISION_LABEL, useLoop } from "../domain/loop";
+import { DECISION_LABEL, useLoop, type DecisionVerdict } from "../domain/loop";
 import { ROLES, type RoleId } from "../domain/roles";
 import { formatKpi } from "../lib/format";
 import { CASE_SRC, sourceText } from "../lib/sources";
+
+const ACTION_TONE: Record<ActionState, Tone> = {
+  pendiente: "neutral",
+  en_curso: "warning",
+  hecho: "good",
+  verificado: "good",
+};
+const VERDICT_TONE: Record<DecisionVerdict, Tone> = {
+  aprobar: "good",
+  postergar: "warning",
+  rechazar: "neutral",
+};
 
 // Read once at load: render must stay pure.
 const TODAY = new Date().toLocaleDateString("es-PE", {
@@ -26,19 +58,31 @@ export default function Reports({ role }: { role?: string }) {
         title="Una hoja por rol, lista para imprimir"
         lede="Cada reporte usa los mismos datos y la misma plantilla: lo que importa a ese rol, qué decisión considerar, qué depende de él, cómo sabrá si funcionó y qué sigue siendo incierto. Usa «Imprimir o guardar PDF»."
       />
-      <div className="grid-3">
+      <ul className="m-0 grid list-none grid-cols-1 gap-3 p-0 md:grid-cols-2 lg:grid-cols-3">
         {ROLES.map((x) => (
-          <a
+          <li
             key={x.id}
-            href={`#/reportes/${x.id}`}
-            className="card stack report-link"
+            className="group relative grid min-h-11 content-start gap-1 rounded-lg border border-border bg-card/50 p-4 transition-colors focus-within:border-primary hover:border-input hover:bg-card"
           >
-            <h2>{x.name}</h2>
+            <h2 className="text-base">
+              <a
+                href={`#/reportes/${x.id}`}
+                className="text-foreground no-underline after:absolute after:inset-0 after:content-[''] hover:underline"
+              >
+                {x.name}
+                <span className="sr-only">: abrir reporte</span>
+              </a>
+            </h2>
             <p className="sub">{ROLE_HOME[x.id].title}</p>
-            <span className="small">Abrir reporte →</span>
-          </a>
+            <span
+              aria-hidden="true"
+              className="mt-1 text-[13px] font-medium text-primary"
+            >
+              Abrir reporte →
+            </span>
+          </li>
         ))}
-      </div>
+      </ul>
     </>
   );
 }
@@ -55,17 +99,18 @@ function RoleReport({ id }: { id: RoleId }) {
   const showTiers = h.focus.includes("registro");
 
   return (
-    <article className="report stack">
+    <article className="report stack gap-5">
       <div className="row no-print">
-        <a href="#/reportes">← Todos los reportes</a>
-        <button
+        <a href="#/reportes" className="inline-flex min-h-11 items-center">
+          ← Todos los reportes
+        </a>
+        <Button
           type="button"
-          className="btn primary"
-          style={{ marginLeft: "auto" }}
+          className="no-print ml-auto min-h-11"
           onClick={() => window.print()}
         >
           Imprimir o guardar PDF
-        </button>
+        </Button>
       </div>
 
       <header className="page-head">
@@ -79,13 +124,10 @@ function RoleReport({ id }: { id: RoleId }) {
         </p>
       </header>
 
-      <section className="card stack" aria-label="Lo que importa">
+      <Panel aria-label="Lo que importa">
         <div className="tiles">
           {h.numbers.map((n) => (
-            <div key={n.label} className="tile">
-              <div className="k">{n.label}</div>
-              <div className="v">{n.display}</div>
-            </div>
+            <Tile key={n.label} k={n.label} v={n.display} />
           ))}
         </div>
         {h.numbersNote && <p className="small muted">{h.numbersNote}</p>}
@@ -97,9 +139,9 @@ function RoleReport({ id }: { id: RoleId }) {
           <dt>¿Cómo sabrás si funcionó?</dt>
           <dd>{h.howKnow}</dd>
         </dl>
-      </section>
+      </Panel>
 
-      <section className="card stack" aria-labelledby="r-dec">
+      <Panel variant="plain" aria-labelledby="r-dec">
         <h2 id="r-dec">Decisiones a considerar</h2>
         <ol className="plan">
           {h.focus.map((c) => {
@@ -108,19 +150,23 @@ function RoleReport({ id }: { id: RoleId }) {
             return (
               <li key={c}>
                 <strong>{d.question}</strong> Recomendación: {d.recommendation}.{" "}
-                <span className="muted">
-                  Estado:{" "}
-                  {l ? `${DECISION_LABEL[l.verdict]} (${l.date})` : "pendiente"}
-                  .
+                <span className="ml-1 whitespace-nowrap">
+                  {l ? (
+                    <Status tone={VERDICT_TONE[l.verdict]}>
+                      {DECISION_LABEL[l.verdict]} ({l.date})
+                    </Status>
+                  ) : (
+                    <Status tone="neutral">Pendiente</Status>
+                  )}
                 </span>
               </li>
             );
           })}
         </ol>
-      </section>
+      </Panel>
 
       {showTiers && (
-        <section className="card stack" aria-labelledby="r-tier">
+        <Panel variant="plain" aria-labelledby="r-tier">
           <h2 id="r-tier">Qué tan firme es la evidencia del caso 001</h2>
           <ul className="plain small">
             <li>
@@ -143,72 +189,78 @@ function RoleReport({ id }: { id: RoleId }) {
               balanza de plataforma).
             </li>
           </ul>
-        </section>
+        </Panel>
       )}
 
-      <section className="card stack" aria-labelledby="r-do">
+      <Panel variant="plain" aria-labelledby="r-do">
         <h2 id="r-do">Lo que depende de ti</h2>
         {mine.length ? (
-          <table>
-            <thead>
-              <tr>
-                <th scope="col">Acción</th>
-                <th scope="col">Indicador</th>
-                <th scope="col">Estado</th>
-                <th scope="col">Fecha límite</th>
-              </tr>
-            </thead>
-            <tbody>
+          <Table className="min-w-[560px] print:min-w-0">
+            <TableHeader>
+              <TableRow>
+                <TableHead scope="col">Acción</TableHead>
+                <TableHead scope="col">Indicador</TableHead>
+                <TableHead scope="col">Estado</TableHead>
+                <TableHead scope="col" className="whitespace-nowrap">
+                  Fecha límite
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
               {mine.map((a) => (
-                <tr key={a.id}>
-                  <td>{a.title}</td>
-                  <td>{indicatorText(a)}</td>
-                  <td>{stateLabel(a.state)}</td>
-                  <td>{a.due || "sin fecha"}</td>
-                </tr>
+                <TableRow key={a.id}>
+                  <TableCell>{a.title}</TableCell>
+                  <TableCell>{indicatorText(a)}</TableCell>
+                  <TableCell>
+                    <Status tone={ACTION_TONE[a.state]}>
+                      {stateLabel(a.state)}
+                    </Status>
+                  </TableCell>
+                  <TableCell>{a.due || "sin fecha"}</TableCell>
+                </TableRow>
               ))}
-            </tbody>
-          </table>
+            </TableBody>
+          </Table>
         ) : (
           <p className="small muted">
             No tienes acciones asignadas; participas como apoyo de las
             decisiones de arriba.
           </p>
         )}
-      </section>
+      </Panel>
 
-      <section className="card stack" aria-labelledby="r-kpi">
+      <Panel variant="plain" aria-labelledby="r-kpi">
         <h2 id="r-kpi">Indicadores a vigilar</h2>
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Indicador</th>
-              <th scope="col" className="n">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead scope="col">Indicador</TableHead>
+              <TableHead scope="col" className="n">
                 Línea base
-              </th>
-              <th scope="col" className="n">
+              </TableHead>
+              <TableHead scope="col" className="n">
                 Meta
-              </th>
-            </tr>
-          </thead>
-          <tbody>
+              </TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
             {kpiIds.slice(0, 6).map((k) => (
-              <tr key={k}>
-                <td>{catalogue[k].label}</td>
-                <td className="n">
+              <TableRow key={k}>
+                <TableCell>{catalogue[k].label}</TableCell>
+                <TableCell className="n">
                   {formatKpi(baseline.overall[k], catalogue[k].unit)}
-                </td>
-                <td className="n">
+                </TableCell>
+                <TableCell className="n">
                   {catalogue[k].direction === "max" ? "≤ " : "≥ "}
                   {formatKpi(catalogue[k].target, catalogue[k].unit)}
-                </td>
-              </tr>
+                </TableCell>
+              </TableRow>
             ))}
-          </tbody>
-        </table>
-      </section>
+          </TableBody>
+        </Table>
+      </Panel>
 
-      <section className="card stack" aria-labelledby="r-open">
+      <Panel variant="plain" aria-labelledby="r-open">
         <h2 id="r-open">Lo que todavía no sabemos</h2>
         <ul className="plain small">
           {h.focus.slice(0, 3).map((c) => {
@@ -216,7 +268,7 @@ function RoleReport({ id }: { id: RoleId }) {
             return u ? <li key={c}>{u}</li> : null;
           })}
         </ul>
-      </section>
+      </Panel>
       <p className="small muted">
         ¿De dónde sale?{" "}
         {sourceText([

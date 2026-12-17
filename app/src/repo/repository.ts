@@ -16,12 +16,12 @@ export interface Collections {
 export type Collection = keyof Collections;
 
 export interface Repository {
-  readonly kind: "local" | "api";
+  readonly kind: "local";
   /** Synchronous first read, for backends that answer without I/O (localStorage).
       Lets the first render show saved state instead of a flash of defaults. */
   peek?<C extends Collection>(c: C): Collections[C] | null;
   load<C extends Collection>(c: C): Promise<Collections[C] | null>;
   save<C extends Collection>(c: C, value: Collections[C]): Promise<void>;
-  /** Changes made elsewhere (another tab or, later, another user). Returns unsubscribe. */
+  /** Changes made elsewhere (another tab). Returns unsubscribe. */
   watch(c: Collection, onChange: () => void): () => void;
 }
