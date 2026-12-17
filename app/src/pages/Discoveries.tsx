@@ -57,7 +57,9 @@ import {
   SUPPORT_LABEL,
   agentLogWhat,
   feedbackBody,
+  firstAction,
   formatImpact,
+  impactHeadline,
   formatValue,
   knownCaseId,
   runIsDone,
@@ -148,7 +150,7 @@ function Feed() {
       <PageHead
         eyebrow="Descubrimientos"
         title="Lo que el agente encontró en tus datos"
-        lede="Un agente revisa tus datos en segundo plano y te muestra lo que no estás viendo. Tú decides."
+        lede="Patrones que el agente probó con evidencia. Tú decides qué hacer con cada uno."
       >
         {feed.phase === "ready" && status && (
           <p className="small muted">{statusLine(status, now)}</p>
@@ -200,7 +202,7 @@ function Feed() {
               }
             />
           ) : (
-            <ul className="m-0 grid list-none divide-y border-y p-0">
+            <ul className="m-0 grid list-none gap-4 p-0 md:grid-cols-2">
               {shown.map((d) => (
                 <Row key={d.id} d={d} status={tab} />
               ))}
@@ -212,35 +214,57 @@ function Feed() {
   );
 }
 
+const PRIORITY_WORD: Record<Discovery["priority"], string> = {
+  critica: "crítica",
+  alta: "alta",
+  media: "media",
+  baja: "baja",
+};
+
 function Row({ d, status }: { d: Discovery; status: Tab }) {
   const known = knownCaseId(d, (c) => !!caseById(c));
+  const head = impactHeadline(d.impact);
   return (
-    <li className="relative grid gap-1.5 py-4">
+    <li className="relative grid content-start gap-4 rounded-xl border bg-card p-5 transition-colors hover:border-foreground/30">
+      <div className="row gap-x-4 gap-y-1">
+        <Severity
+          level={SEVERITY_LEVEL[d.priority]}
+          label={`Prioridad ${PRIORITY_WORD[d.priority]}`}
+        />
+        <CertaintyMark level={CERTAINTY_LEVEL[d.certainty]} />
+        {status === "review" && <Status tone="neutral">{REFORMULATING}</Status>}
+      </div>
       <a
         href={`#/descubrimientos/${d.id}`}
-        className="max-w-[70ch] font-medium text-foreground no-underline after:absolute after:inset-0 hover:underline"
+        className="font-semibold leading-snug text-foreground no-underline after:absolute after:inset-0 after:rounded-xl hover:underline"
       >
         {plainWords(d.question)}
       </a>
-      <p className="max-w-[78ch] text-sm text-muted-foreground">{plainWords(d.summary)}</p>
-      <div className="row gap-x-5 gap-y-1.5">
-        <span className="text-sm font-semibold tabular-nums">
-          {formatImpact(d.impact)}
-        </span>
-        <Marks d={d} />
+      <div className="grid gap-1">
+        <p className="m-0 text-3xl font-semibold tabular-nums">
+          {head.value}
+          {head.unit && (
+            <span className="ml-1.5 text-base font-medium text-muted-foreground">
+              {head.unit}
+            </span>
+          )}
+        </p>
+        <p className="small muted m-0">{plainWords(d.impact.label)}</p>
       </div>
-      {(known || status === "review") && (
-        <div className="row small relative z-10">
-          {status === "review" && (
-            <Status tone="neutral">{REFORMULATING}</Status>
-          )}
-          {known && (
-            <a href={`#/decision/${known}`}>
-              Ya en tus decisiones: {caseById(known)?.title ?? known} →
-            </a>
-          )}
-        </div>
-      )}
+      <p className="m-0 text-sm">
+        <span className="font-medium">Qué hacer: </span>
+        {plainWords(firstAction(d.recommended_decision))}
+      </p>
+      <div className="row small mt-auto justify-between gap-y-1">
+        <span className="font-medium text-primary">
+          Ver evidencia y decidir →
+        </span>
+        {known && (
+          <a href={`#/decision/${known}`} className="relative z-10 muted">
+            Ya está en tus decisiones
+          </a>
+        )}
+      </div>
     </li>
   );
 }
@@ -272,7 +296,9 @@ function RunControl() {
             r.state === "failed"
               ? `El análisis falló${r.message ? `: ${r.message}` : "."}`
               : summary ||
-                  (r.state === "no_findings" ? NO_FINDINGS_TEXT : "Análisis terminado."),
+                  (r.state === "no_findings"
+                    ? NO_FINDINGS_TEXT
+                    : "Análisis terminado."),
           );
           void refreshDiscoveries();
         } else {
@@ -470,7 +496,9 @@ function Detail({ id }: { id: string }) {
     <>
       {back}
       <header className="page-head">
-        <h1 className="max-w-[28ch] sm:max-w-[40ch]">{plainWords(d.question)}</h1>
+        <h1 className="max-w-[28ch] sm:max-w-[40ch]">
+          {plainWords(d.question)}
+        </h1>
         <Marks d={d} />
         <p className="lede">{plainWords(d.summary)}</p>
       </header>
@@ -568,9 +596,7 @@ function GateChecklist({ gate }: { gate: Gate }) {
         <li key={c.name} className="flex gap-2">
           <span aria-hidden="true">{c.passed ? "✓" : "✗"}</span>
           <span>
-            <span className="font-medium">
-              {CHECK_LABEL[c.name] ?? c.name}
-            </span>
+            <span className="font-medium">{CHECK_LABEL[c.name] ?? c.name}</span>
             <span className="sr-only">
               {c.passed ? ": cumple" : ": no cumple"}
             </span>
@@ -685,7 +711,9 @@ function Dossier({
               <dl className="m-0 grid gap-x-4 gap-y-0.5 [grid-template-columns:minmax(0,1fr)_auto]">
                 {r.slice(1).map((cell, ci) => (
                   <div key={ci} className="contents">
-                    <dt className="text-muted-foreground">{e.table?.columns[ci + 1]}</dt>
+                    <dt className="text-muted-foreground">
+                      {e.table?.columns[ci + 1]}
+                    </dt>
                     <dd className="m-0 text-right tabular-nums">{cell}</dd>
                   </div>
                 ))}

@@ -20,10 +20,18 @@ export type DiscoveryState =
   | "dismissed"
   | "learned";
 /** Verdicts accepted by POST /discoveries/{id}/feedback. */
-export type FeedbackVerdict = "approve" | "modify" | "request_evidence" | "dismiss" | "learned";
+export type FeedbackVerdict =
+  "approve" | "modify" | "request_evidence" | "dismiss" | "learned";
 
 export interface AgentStatus {
-  state: "idle" | "pending" | "running" | "completed" | "no_findings" | "failed" | "disabled";
+  state:
+    | "idle"
+    | "pending"
+    | "running"
+    | "completed"
+    | "no_findings"
+    | "failed"
+    | "disabled";
   last_run: string | null;
   next_run: string | null;
   model: string | null;
@@ -252,10 +260,16 @@ export function parseDiscovery(raw: unknown): Discovery | null {
       : str(raw.limitations)
         ? [str(raw.limitations)!]
         : [],
-    support_level: (["observable", "indirecta", "calibracion_pendiente"] as const).find((v) => v === raw.support_level) ?? "calibracion_pendiente",
+    support_level:
+      (["observable", "indirecta", "calibracion_pendiente"] as const).find(
+        (v) => v === raw.support_level,
+      ) ?? "calibracion_pendiente",
     owner_suggested: str(raw.owner_suggested) ?? "",
     verification_method: str(raw.verification_method) ?? "",
-    novelty: (["nuevo", "actualizado", "repetido"] as const).find((v) => v === raw.novelty) ?? "nuevo",
+    novelty:
+      (["nuevo", "actualizado", "repetido"] as const).find(
+        (v) => v === raw.novelty,
+      ) ?? "nuevo",
     result_ids: strList(raw.result_ids),
     origin: raw.origin === "historical" ? "historical" : "agent",
     state: DSTATES.find((v) => v === raw.state) ?? "proposed",
@@ -265,11 +279,19 @@ export function parseDiscovery(raw: unknown): Discovery | null {
   };
 }
 
-const VERDICTS: FeedbackVerdict[] = ["approve", "modify", "request_evidence", "dismiss", "learned"];
+const VERDICTS: FeedbackVerdict[] = [
+  "approve",
+  "modify",
+  "request_evidence",
+  "dismiss",
+  "learned",
+];
 function parseFeedback(raw: unknown): Discovery["feedback"] {
   if (!isObj(raw)) return null;
   const verdict = VERDICTS.find((v) => v === raw.verdict);
-  return verdict ? { verdict, reason: str(raw.reason) ?? "", at: str(raw.at) ?? "" } : null;
+  return verdict
+    ? { verdict, reason: str(raw.reason) ?? "", at: str(raw.at) ?? "" }
+    : null;
 }
 
 function parseGate(raw: unknown): Gate | null {
@@ -277,9 +299,16 @@ function parseGate(raw: unknown): Gate | null {
   const checks = raw.checks.flatMap((c) => {
     if (!isObj(c)) return [];
     const name = str(c.name);
-    return name ? [{ name, passed: c.passed === true, detail: str(c.detail) ?? "" }] : [];
+    return name
+      ? [{ name, passed: c.passed === true, detail: str(c.detail) ?? "" }]
+      : [];
   });
-  return { passed: raw.passed === true, checks, failed: strList(raw.failed), q_value: num(raw.q_value) };
+  return {
+    passed: raw.passed === true,
+    checks,
+    failed: strList(raw.failed),
+    q_value: num(raw.q_value),
+  };
 }
 
 /** Returns null when the body is not a discoveries response at all. */
@@ -305,7 +334,10 @@ export function parseRevisions(raw: unknown): Revision[] {
         revision,
         at: str(r.created_at) ?? "",
         author: str(r.author) ?? "agent",
-        text_source: r.text_source === "llm" || r.text_source === "template" ? r.text_source : null,
+        text_source:
+          r.text_source === "llm" || r.text_source === "template"
+            ? r.text_source
+            : null,
         summary: str(item.summary) ?? "",
         recommended_decision: str(item.recommended_decision) ?? "",
         gate: parseGate(r.gate),
@@ -316,15 +348,26 @@ export function parseRevisions(raw: unknown): Revision[] {
 
 /** The dossier: `item` is the current supported finding (null once the data no longer supports
     it, then the latest revision stands in for it); `revisions` carries the history and the gate. */
-export function parseDossier(raw: unknown): { discovery: Discovery; revisions: Revision[] } | null {
+export function parseDossier(
+  raw: unknown,
+): { discovery: Discovery; revisions: Revision[] } | null {
   if (!isObj(raw)) return null;
   const revs = Array.isArray(raw.revisions) ? raw.revisions : [];
   const last = revs[revs.length - 1];
-  const base = isObj(raw.item) ? raw.item : isObj(last) && isObj(last.item) ? last.item : null;
+  const base = isObj(raw.item)
+    ? raw.item
+    : isObj(last) && isObj(last.item)
+      ? last.item
+      : null;
   if (!base) return null;
   const merged = isObj(raw.item)
     ? base
-    : { ...base, state: raw.state, origin: raw.origin, revision: isObj(last) ? last.revision : 1 };
+    : {
+        ...base,
+        state: raw.state,
+        origin: raw.origin,
+        revision: isObj(last) ? last.revision : 1,
+      };
   const d = parseDiscovery(merged);
   return d ? { discovery: d, revisions: parseRevisions(raw) } : null;
 }
@@ -342,7 +385,10 @@ export interface RunInfo {
   summary: RunSummary | null;
 }
 export const runIsDone = (s: AgentStatus["state"]): boolean =>
-  s === "completed" || s === "no_findings" || s === "failed" || s === "disabled";
+  s === "completed" ||
+  s === "no_findings" ||
+  s === "failed" ||
+  s === "disabled";
 export function parseRun(raw: unknown): RunInfo {
   const r = isObj(raw) ? raw : {};
   const state = STATES.find((x) => x === (r.state ?? r.status)) ?? "pending";
@@ -371,7 +417,9 @@ export interface RunStart {
 }
 export function parseRunStart(raw: unknown): RunStart | null {
   const id = isObj(raw) ? str(raw.run_id) : null;
-  return id && isObj(raw) ? { run_id: id, skipped: raw.skipped === true, message: str(raw.message) } : null;
+  return id && isObj(raw)
+    ? { run_id: id, skipped: raw.skipped === true, message: str(raw.message) }
+    : null;
 }
 
 export const NO_FINDINGS_TEXT =
@@ -387,7 +435,10 @@ export const NOVELTY_LABEL: Record<Novelty, string> = {
   actualizado: "Actualizado",
   repetido: "Repetido",
 };
-export const ORIGIN_LABEL: Record<Discovery["origin"], string> = { agent: "Del agente", historical: "Histórico" };
+export const ORIGIN_LABEL: Record<Discovery["origin"], string> = {
+  agent: "Del agente",
+  historical: "Histórico",
+};
 
 /* ---------- display mapping ---------- */
 
@@ -410,7 +461,10 @@ const decimalsOf = (v: number): number => {
   return t.endsWith(".") ? 0 : t.length - t.indexOf(".") - 1;
 };
 const fixed = (v: number, d: number): string =>
-  new Intl.NumberFormat("es-PE", { minimumFractionDigits: d, maximumFractionDigits: d })
+  new Intl.NumberFormat("es-PE", {
+    minimumFractionDigits: d,
+    maximumFractionDigits: d,
+  })
     .format(v)
     .replace("-", "−");
 
@@ -422,10 +476,34 @@ export function formatImpact(i: Discovery["impact"]): string {
   const whole = i.unit === "viajes" || i.unit === "t/mes";
   const d = whole
     ? 0
-    : Math.max(decimalsOf(i.value), hasCi ? decimalsOf(i.ci_low!) : 0, hasCi ? decimalsOf(i.ci_high!) : 0);
+    : Math.max(
+        decimalsOf(i.value),
+        hasCi ? decimalsOf(i.ci_low!) : 0,
+        hasCi ? decimalsOf(i.ci_high!) : 0,
+      );
   const unit = i.unit ? (i.unit === "%" ? " %" : ` ${i.unit}`) : "";
   const base = `≈ ${fixed(i.value, d)}${unit}`;
-  return hasCi ? `${base}, rango ${fixed(i.ci_low!, d)}–${fixed(i.ci_high!, d)}` : base;
+  return hasCi
+    ? `${base}, rango ${fixed(i.ci_low!, d)}–${fixed(i.ci_high!, d)}`
+    : base;
+}
+
+/** Headline split for a big-number tile: "≈ 189,519" + "t/mes". Same rounding as formatImpact. */
+export function impactHeadline(i: Discovery["impact"]): {
+  value: string;
+  unit: string;
+} {
+  const whole = i.unit === "viajes" || i.unit === "t/mes";
+  return {
+    value: `≈ ${fixed(i.value, whole ? 0 : decimalsOf(i.value))}`,
+    unit: i.unit,
+  };
+}
+
+/** First clause of a recommendation, for a one-line "Qué hacer". The full text stays in the dossier. */
+export function firstAction(text: string): string {
+  const head = text.split(/[:.;](?=\s|$)/)[0]?.trim() ?? "";
+  return head ? `${head}.` : text;
 }
 
 export const CERTAINTY_LEVEL: Record<DiscoveryCertainty, 1 | 2 | 3> = {
@@ -471,15 +549,20 @@ export function relativeEs(iso: string | null, now: number): string {
 
 /** The one muted line under the page title. */
 export function statusLine(s: AgentStatus, now: number): string {
-  if (s.state === "disabled") return "El agente está desactivado en el servidor.";
+  if (s.state === "disabled")
+    return "El agente está desactivado en el servidor.";
   if (s.state === "pending") return "Hay un análisis en cola.";
-  if (s.state === "running") return "El agente está analizando tus datos ahora.";
-  if (s.state === "failed") return `El último análisis falló${s.message ? `: ${s.message}` : "."}`;
+  if (s.state === "running")
+    return "El agente está analizando tus datos ahora.";
+  if (s.state === "failed")
+    return `El último análisis falló${s.message ? `: ${s.message}` : "."}`;
   const parts: string[] = [];
   const ago = relativeEs(s.last_run, now);
   parts.push(ago ? `Último análisis ${ago}` : "Aún sin análisis");
   if (s.candidates_scanned > 0)
-    parts.push(`${s.candidates_scanned} ${s.candidates_scanned === 1 ? "patrón revisado" : "patrones revisados"}`);
+    parts.push(
+      `${s.candidates_scanned} ${s.candidates_scanned === 1 ? "patrón revisado" : "patrones revisados"}`,
+    );
   if (s.llm === "off") parts.push("IA desactivada: redacción automática");
   else if (s.model) parts.push(`modelo ${s.model}`);
   return parts.join(" · ");
@@ -489,7 +572,8 @@ export function statusLine(s: AgentStatus, now: number): string {
 
 /** Tab a finding belongs to. review = the human asked for changes/evidence and the agent is working on it. */
 export type FeedStatus = "new" | "review" | "approved" | "dismissed";
-export type LocalAction = "approved" | "dismissed" | "modification_requested" | "evidence_requested";
+export type LocalAction =
+  "approved" | "dismissed" | "modification_requested" | "evidence_requested";
 
 export interface DiscoveryRecord {
   /** Snapshot of the finding at the moment the human acted on it. */
@@ -512,7 +596,12 @@ export interface DiscoveryStore {
 
 export const emptyDiscoveryStore = (): DiscoveryStore => ({ records: {} });
 
-const ACTIONS: LocalAction[] = ["approved", "dismissed", "modification_requested", "evidence_requested"];
+const ACTIONS: LocalAction[] = [
+  "approved",
+  "dismissed",
+  "modification_requested",
+  "evidence_requested",
+];
 
 export function validDiscoveryStore(x: unknown): DiscoveryStore | null {
   if (!isObj(x) || !isObj(x.records)) return null;
@@ -538,7 +627,8 @@ export function validDiscoveryStore(x: unknown): DiscoveryStore | null {
   return { records };
 }
 
-const isRequest = (a: LocalAction) => a === "modification_requested" || a === "evidence_requested";
+const isRequest = (a: LocalAction) =>
+  a === "modification_requested" || a === "evidence_requested";
 
 /** A request is "open" until the server shows a newer revision of the proposal. */
 export function requestIsOpen(r: DiscoveryRecord, current: Discovery): boolean {
@@ -552,7 +642,11 @@ export function statusOf(d: Discovery, store: DiscoveryStore): FeedStatus {
     if (local.status === "approved") return "approved";
     if (local.status === "dismissed") return "dismissed";
     if (requestIsOpen(local, d)) return "review";
-    return d.state === "approved" || d.state === "learned" ? "approved" : d.state === "dismissed" ? "dismissed" : "new";
+    return d.state === "approved" || d.state === "learned"
+      ? "approved"
+      : d.state === "dismissed"
+        ? "dismissed"
+        : "new";
   }
   switch (d.state) {
     case "approved":
@@ -569,7 +663,10 @@ export function statusOf(d: Discovery, store: DiscoveryStore): FeedStatus {
 }
 
 /** Feed items plus local records the server no longer lists (kept by their snapshot). */
-export function mergeFeed(items: Discovery[], store: DiscoveryStore): Discovery[] {
+export function mergeFeed(
+  items: Discovery[],
+  store: DiscoveryStore,
+): Discovery[] {
   const ids = new Set(items.map((i) => i.id));
   const extra = Object.values(store.records)
     .map((r) => r.discovery)
@@ -577,8 +674,16 @@ export function mergeFeed(items: Discovery[], store: DiscoveryStore): Discovery[
   return [...items, ...extra];
 }
 
-export function countByStatus(items: Discovery[], store: DiscoveryStore): Record<FeedStatus, number> {
-  const out: Record<FeedStatus, number> = { new: 0, review: 0, approved: 0, dismissed: 0 };
+export function countByStatus(
+  items: Discovery[],
+  store: DiscoveryStore,
+): Record<FeedStatus, number> {
+  const out: Record<FeedStatus, number> = {
+    new: 0,
+    review: 0,
+    approved: 0,
+    dismissed: 0,
+  };
   for (const d of items) out[statusOf(d, store)]++;
   return out;
 }
@@ -595,7 +700,8 @@ export function recordAction(
 ): DiscoveryStore {
   const prev = store.records[d.id];
   if (!extra.force) {
-    if (prev && (prev.status === "approved" || prev.status === "dismissed")) return store;
+    if (prev && (prev.status === "approved" || prev.status === "dismissed"))
+      return store;
     if (prev && requestIsOpen(prev, d)) return store;
   }
   const rec: DiscoveryRecord = {
@@ -610,16 +716,28 @@ export function recordAction(
   return { records: { ...store.records, [d.id]: rec } };
 }
 
-export function markLearned(store: DiscoveryStore, id: string, outcome: string, at: string): DiscoveryStore {
+export function markLearned(
+  store: DiscoveryStore,
+  id: string,
+  outcome: string,
+  at: string,
+): DiscoveryStore {
   const r = store.records[id];
   if (!r || r.status !== "approved") return store;
-  return { records: { ...store.records, [id]: { ...r, learned: { outcome, at } } } };
+  return {
+    records: { ...store.records, [id]: { ...r, learned: { outcome, at } } },
+  };
 }
 
 /* ---------- body of the feedback POST ---------- */
 
 /** Indicators the server verifier accepts (VerifyKpi in the API). */
-export const VERIFIER_KPIS = ["register_gap_pct", "relevo_return_min", "pct_over_120", "hygiene_share_pct"] as const;
+export const VERIFIER_KPIS = [
+  "register_gap_pct",
+  "relevo_return_min",
+  "pct_over_120",
+  "hygiene_share_pct",
+] as const;
 export interface FeedbackOutcome {
   kpi: string;
   base_start: string;
@@ -641,7 +759,8 @@ export function feedbackBody(
   extra: { edited_proposal?: string; outcome?: FeedbackOutcome } = {},
 ): FeedbackBody {
   const body: FeedbackBody = { verdict, reason: reason.trim(), role };
-  if (extra.edited_proposal?.trim()) body.edited_proposal = extra.edited_proposal.trim();
+  if (extra.edited_proposal?.trim())
+    body.edited_proposal = extra.edited_proposal.trim();
   if (extra.outcome) body.outcome = extra.outcome;
   return body;
 }
@@ -651,40 +770,84 @@ const ISO_DAY = /^\d{4}-\d{2}-\d{2}$/;
     Medir phase. Null unless the indicator is one the server verifier accepts and the four
     dates are present: without it "learned" must NOT be sent. */
 export function outcomeFromComparison(
-  c: { metric: string; base: { from: string; to: string }; next: { from: string; to: string } } | null | undefined,
+  c:
+    | {
+        metric: string;
+        base: { from: string; to: string };
+        next: { from: string; to: string };
+      }
+    | null
+    | undefined,
 ): FeedbackOutcome | null {
-  if (!c || !(VERIFIER_KPIS as readonly string[]).includes(c.metric)) return null;
-  const o = { kpi: c.metric, base_start: c.base.from, base_end: c.base.to, new_start: c.next.from, new_end: c.next.to };
-  return [o.base_start, o.base_end, o.new_start, o.new_end].every((d) => ISO_DAY.test(d)) ? o : null;
+  if (!c || !(VERIFIER_KPIS as readonly string[]).includes(c.metric))
+    return null;
+  const o = {
+    kpi: c.metric,
+    base_start: c.base.from,
+    base_end: c.base.to,
+    new_start: c.next.from,
+    new_end: c.next.to,
+  };
+  return [o.base_start, o.base_end, o.new_start, o.new_end].every((d) =>
+    ISO_DAY.test(d),
+  )
+    ? o
+    : null;
 }
 
 /** Outcome stored locally with the learning: the verifier's verdict, or "sin verificar" when there is none. */
 export const UNVERIFIED = "sin verificar";
-export const learnedOutcome = (verifierVerdict: string | null | undefined): string =>
-  verifierVerdict && verifierVerdict.trim() ? verifierVerdict.trim() : UNVERIFIED;
+export const learnedOutcome = (
+  verifierVerdict: string | null | undefined,
+): string =>
+  verifierVerdict && verifierVerdict.trim()
+    ? verifierVerdict.trim()
+    : UNVERIFIED;
 
 /** One Spanish line for a refused or failed write (guard: 403, snapshot: 405, agent off: 409). */
 export function writeErrorMessage(status: number | null, detail = ""): string {
-  if (status === null) return "No se pudo contactar al servidor; tu decisión quedó guardada solo en este navegador.";
-  if (status === 405) return "El servidor está en modo foto fija: no acepta cambios.";
+  if (status === null)
+    return "No se pudo contactar al servidor; tu decisión quedó guardada solo en este navegador.";
+  if (status === 405)
+    return "El servidor está en modo foto fija: no acepta cambios.";
   if (status === 403)
     return "El servidor no aceptó este navegador (revisa el origen permitido y el token local).";
-  if (status === 409 && /desactivado/i.test(detail)) return "El agente está desactivado en el servidor.";
-  if (status === 409 || status === 422) return detail || `El servidor rechazó la solicitud (${status}).`;
+  if (status === 409 && /desactivado/i.test(detail))
+    return "El agente está desactivado en el servidor.";
+  if (status === 409 || status === 422)
+    return detail || `El servidor rechazó la solicitud (${status}).`;
   if (status === 404) return "El servidor no conoce este descubrimiento.";
   return `El servidor respondió con un error (${status}).`;
 }
 
 /* ---------- decision log copy ---------- */
 
-export type LogOutcome = "aprobada" | "modificada" | "descartada" | "postergada" | "rechazada" | "con cambios solicitados" | "con más evidencia solicitada";
+export type LogOutcome =
+  | "aprobada"
+  | "modificada"
+  | "descartada"
+  | "postergada"
+  | "rechazada"
+  | "con cambios solicitados"
+  | "con más evidencia solicitada";
 /** "Propuesta por el agente (rev 2), aprobada por Gerente de operaciones". */
-export const agentLogWhat = (revision: number, outcome: LogOutcome, roleName: string): string =>
+export const agentLogWhat = (
+  revision: number,
+  outcome: LogOutcome,
+  roleName: string,
+): string =>
   `Propuesta por el agente (rev ${revision}), ${outcome} por ${roleName}`;
 
-const VERDICT_WORD = { aprobar: "aprobada", postergar: "postergada", rechazar: "rechazada" } as const;
+const VERDICT_WORD = {
+  aprobar: "aprobada",
+  postergar: "postergada",
+  rechazar: "rechazada",
+} as const;
 /** Outcome word of a registered decision; an approved but edited proposal counts as "modificada". */
-export function decisionOutcome(verdict: keyof typeof VERDICT_WORD, edited: boolean): LogOutcome {
+export function decisionOutcome(
+  verdict: keyof typeof VERDICT_WORD,
+  edited: boolean,
+): LogOutcome {
   return verdict === "aprobar" && edited ? "modificada" : VERDICT_WORD[verdict];
 }
 /** True when the human changed the agent's proposal (whitespace-insensitive). */
@@ -695,9 +858,14 @@ export const wasEdited = (proposal: string, final: string): boolean =>
 export const isDiscoveryId = (id: string): boolean => /^disc-/.test(id);
 
 /** Seed text for the Decidir phase: what the agent proposed, editable by the human. */
-export function decisionSeed(d: Pick<Discovery, "recommended_decision" | "draft_justification">): {
+export function decisionSeed(
+  d: Pick<Discovery, "recommended_decision" | "draft_justification">,
+): {
   statement: string;
   justification: string;
 } {
-  return { statement: d.recommended_decision, justification: d.draft_justification };
+  return {
+    statement: d.recommended_decision,
+    justification: d.draft_justification,
+  };
 }
