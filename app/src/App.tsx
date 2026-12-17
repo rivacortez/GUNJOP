@@ -9,7 +9,6 @@ import { AppNav, Wordmark } from "./components/AppNav";
 import { ConnectionBanner } from "./components/ConnectionBanner";
 import { RoleSelect } from "./components/RoleSelect";
 import { SourceBadge } from "./components/SourceBadge";
-import { PROCESSING_NOTE } from "./repo";
 const MobileMenu = lazy(() => import("./components/MobileMenu"));
 const About = lazy(() => import("./pages/About"));
 const Actions = lazy(() => import("./pages/Actions"));
@@ -104,19 +103,19 @@ export default function App() {
           className="topbar hidden border-r bg-card lg:block"
         >
           <div className="sticky top-0 flex h-svh flex-col">
-          <div className="grid gap-1 px-5 pt-5 pb-4">
-            <Wordmark className="w-fit" />
-            <p className="text-xs leading-snug text-muted-foreground">
-              {TAGLINE}
-            </p>
-          </div>
-          <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
-            <AppNav current={current} />
-          </div>
-          <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">
-            <RoleSelect />
-            <SourceBadge className="block px-1" />
-          </div>
+            <div className="grid gap-1 px-5 pt-5 pb-4">
+              <Wordmark className="w-fit" />
+              <p className="text-xs leading-snug text-muted-foreground">
+                {TAGLINE}
+              </p>
+            </div>
+            <div className="min-h-0 flex-1 overflow-y-auto px-3 py-2">
+              <AppNav current={current} />
+            </div>
+            <div className="grid grid-cols-[minmax(0,1fr)] gap-3 border-t p-3">
+              <RoleSelect />
+              <SourceBadge className="block px-1" />
+            </div>
           </div>
         </aside>
         <div className="flex min-w-0 flex-col lg:min-h-svh">
@@ -142,43 +141,35 @@ export default function App() {
               )}
             </div>
           </header>
-      <ConnectionBanner />
-      <main
-        id="main"
-        tabIndex={-1}
-        className="page outline-none grid grid-cols-[minmax(0,1fr)] gap-6 pt-8 pb-16"
-      >
-        <Suspense
-          fallback={
-            <div
-              role="status"
-              aria-label="Cargando la página"
-              className="grid gap-3"
+          <ConnectionBanner />
+          <main
+            id="main"
+            tabIndex={-1}
+            className="page outline-none grid grid-cols-[minmax(0,1fr)] gap-6 pt-8 pb-16"
+          >
+            <Suspense
+              fallback={
+                <div
+                  role="status"
+                  aria-label="Cargando la página"
+                  className="grid gap-3"
+                >
+                  <div className="h-4 w-40 animate-pulse rounded bg-muted" />
+                  <div className="h-9 w-2/3 animate-pulse rounded bg-muted" />
+                  <div className="h-40 animate-pulse rounded-xl bg-muted" />
+                </div>
+              }
             >
-              <div className="h-4 w-40 animate-pulse rounded bg-muted" />
-              <div className="h-9 w-2/3 animate-pulse rounded bg-muted" />
-              <div className="h-40 animate-pulse rounded-xl bg-muted" />
+              <Page route={route} />
+            </Suspense>
+          </main>
+          <footer className="footer border-t bg-card">
+            <div className="page grid gap-1 py-6 text-sm text-muted-foreground">
+              <p>
+                <a href="#/acerca">Acerca de brecha.</a>
+              </p>
             </div>
-          }
-        >
-          <Page route={route} />
-        </Suspense>
-      </main>
-      <footer className="footer border-t bg-card">
-        <div className="page grid gap-1 py-6 text-sm text-muted-foreground">
-          <p>
-            <strong className="font-semibold text-foreground">
-              Vista conceptual · datos históricos · sin conexión a una operación
-              activa.
-            </strong>{" "}
-            Datos agregados; su publicación está sujeta a autorización del
-            titular de los datos. {PROCESSING_NOTE}
-          </p>
-          <p>
-            <a href="#/acerca">Acerca de brecha.</a>
-          </p>
-        </div>
-      </footer>
+          </footer>
         </div>
       </div>
     </>

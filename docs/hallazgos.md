@@ -2,8 +2,6 @@
 
 Periodo: 15-ago a 14-sep de 2026, 6 volquetes, 8,747 ciclos. Fuente de cada cifra: [analysis/FINDINGS.md](../analysis/FINDINGS.md). «Balanza» = lectura de la balanza a bordo (`toneladas_reales`), no peso verdadero.
 
-> Publicación de los agregados sujeta a autorización del titular de los datos.
-
 ## Niveles de evidencia
 
 | Nivel         | Qué afirma                            | Soporte                                          |

@@ -6,8 +6,6 @@ En un mes de operación (15-ago a 14-sep de 2026, 6 volquetes, 8,747 ciclos), la
 
 ![Registro de despacho vs balanza de los camiones](docs/img/01-registro-vs-balanza.png)
 
-> Los datos son del titular del reto. Los agregados mostrados están sujetos a autorización del titular de los datos para su publicación.
-
 ## En 1 minuto
 
 | Hallazgo                                                  | Cifra                                                                                                                                | Qué hacer                                                                             |

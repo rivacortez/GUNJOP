@@ -8,13 +8,7 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table";
-import {
-  Panel,
-  PageHead,
-  Status,
-  Tile,
-  type Tone,
-} from "../components/brecha";
+import { Panel, PageHead, Status, Tile, type Tone } from "../components/brecha";
 import { PERIOD_LABEL, baseline, catalogue, type KpiId } from "../data";
 import {
   indicatorText,
@@ -115,8 +109,7 @@ function RoleReport({ id }: { id: RoleId }) {
         </div>
         <h1>{h.title}</h1>
         <p className="small muted">
-          Datos: {PERIOD_LABEL} · emitido el {TODAY}. Datos agregados; su
-          publicación requiere autorización del titular de los datos.
+          Datos: {PERIOD_LABEL} · emitido el {TODAY}.
         </p>
       </header>
 

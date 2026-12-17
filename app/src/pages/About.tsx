@@ -143,11 +143,6 @@ export default function About() {
               app contiene datos agregados, sin nombres de operadores ni filas
               crudas.
             </dd>
-            <dt>Autoría</dt>
-            <dd>
-              Su publicación está sujeta a autorización del titular de los
-              datos.
-            </dd>
             <dt>Alcance</dt>
             <dd>
               Vista conceptual con datos históricos, sin conexión a una
